@@ -402,6 +402,8 @@ const D = {
   teacher_applications: ["O'qituvchi arizalari", 'Заявки преподавателей', 'Teacher applications'],
   view_receipt: ["Chekni ko'rish", 'Посмотреть чек', 'View receipt'],
   receipt: ['Chek', 'Чек', 'Receipt'],
+  open_in_browser: ['Brauzerda ochish', 'Открыть в браузере', 'Open in browser'],
+  file_not_loaded: ["Fayl ochilmadi. Havola eskirgan bo'lishi mumkin: sahifani yangilang va qayta urinib ko'ring", 'Файл не открылся. Возможно, ссылка устарела: обновите страницу и попробуйте снова', 'The file did not open. The link may have expired: reload the page and try again'],
   class_deleted: ["Kurs o'chirilgan", 'Курс удалён', 'Class deleted'],
   price_changed: ['Hozirgi narx: {price}', 'Текущая цена: {price}', 'Current price: {price}'],
   approve_enroll: ['Tasdiqlash va yozish', 'Подтвердить и зачислить', 'Approve & enroll'],

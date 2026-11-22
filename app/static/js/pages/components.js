@@ -149,7 +149,7 @@ export function documentList(docs, tutorId = null) {
     <div class="list-item" style="padding:8px 0">
       <span style="font-size:20px">${d.content_type === 'application/pdf' ? '📄' : '🖼️'}</span>
       <div class="grow"><div class="small bold truncate">${d.name}</div><div class="tiny faint">${fmtDate(d.created_at)}</div></div>
-      ${tutorId ? html`<button class="btn btn-soft btn-sm" data-action="doc-view" data-tutor="${tutorId}" data-id="${d.id}"
+      ${tutorId && d.url ? html`<button class="btn btn-soft btn-sm" data-action="file-view" data-url="${d.url}" data-title="${d.name}"
         data-pdf="${d.content_type === 'application/pdf' ? '1' : ''}">${t('view')}</button>` : ''}
     </div>`)}</div>`;
 }

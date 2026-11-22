@@ -182,9 +182,9 @@ def test_full_flow(client, fresh_db):
     assert detail["my"]["pending_payment"] and not detail["my"]["can_enroll"]
     pending = admin.get("/api/admin/payments").json()
     assert len(pending) == 1 and pending[0]["student"]["full_name"] == "Student One"
-    rec = admin.get(f"/api/admin/payments/{pending[0]['id']}/receipt")
+    rec = admin.get(pending[0]["receipt_url"])  # signed, short-lived link (app/filelinks.py)
     assert rec.status_code == 200 and rec.headers["content-type"] == "image/png"
-    assert student.get(f"/api/admin/payments/{pending[0]['id']}/receipt").status_code == 403
+    assert student.get("/api/admin/payments").status_code == 403  # only admins get the links
     assert admin.post(f"/api/admin/payments/{pending[0]['id']}/review", json={"status": "approved"}).status_code == 200
     assert [c["id"] for c in student.get("/api/student/dashboard").json()["classes"]] == [group_id]
     assert any(chat == 1000 for chat, _ in sent)  # admin was told about the new payment
@@ -372,11 +372,7 @@ def test_admin_reviews_documents_and_rejects_with_reason(client, fresh_db):
     applicant = next(x for x in admin.get("/api/admin/tutors").json() if x["id"] == t.user["id"])
     doc = applicant["documents"][0]
     assert doc["content_type"] == "image/png"
-    url = f"/api/admin/tutors/{t.user['id']}/documents/{doc['id']}"
-    file = admin.get(url)
-    assert file.status_code == 200 and file.content == PNG and file.headers["cache-control"] == "private, no-store"
-    assert t.get(url).status_code == 403  # documents are admin-only
-    assert admin.get(f"/api/admin/tutors/{t.user['id'] + 1}/documents/{doc['id']}").status_code == 404
+    assert t.get("/api/admin/tutors").status_code == 403  # documents are admin-only: only admins get the links
 
     res = admin.post(f"/api/admin/tutors/{t.user['id']}/decision", json={"status": "rejected", "comment": "Blurry scan"})
     assert res.status_code == 200
@@ -854,3 +850,35 @@ def test_admin_lessons_calendar(client):
     assert admin.get("/api/admin/lessons", params={"start": SOON(days=2), "end": SOON(days=6)}).json() == []
     assert admin.get("/api/admin/lessons", params={"start": SOON(), "end": SOON(days=60)}).status_code == 422
     assert tutor.get("/api/admin/lessons", params=week).status_code == 403
+
+
+def test_private_files_open_only_through_a_valid_signed_link(client, fresh_db):
+    import time
+
+    from app import filelinks
+
+    admin = make_admin(client)
+    t, _ = tutor_application(client)
+    doc = next(x for x in admin.get("/api/admin/tutors").json() if x["id"] == t.user["id"])["documents"][0]
+    url = doc["url"]
+    assert url.startswith(f"/api/files/certificate/{doc['id']}?exp=")
+
+    anon = client.get(url)  # no session needed: Telegram opens PDFs in the phone's browser
+    assert anon.status_code == 200 and anon.content == PNG
+    assert anon.headers["cache-control"] == "private, no-store"
+    assert anon.headers["content-disposition"] == f'inline; filename="certificate-{doc["id"]}.png"'
+    assert anon.headers["content-security-policy"] == "frame-ancestors 'none'"
+
+    path, query = url.split("?")
+    params = dict(p.split("=") for p in query.split("&"))
+    assert client.get(f"/api/files/certificate/{doc['id'] + 1}?{query}").json()["code"] == "file_link_expired"  # other file
+    assert client.get(f"/api/files/receipt/{doc['id']}?{query}").json()["code"] == "file_link_expired"  # other kind
+    bad_sig = params["sig"][:-1] + ("0" if params["sig"][-1] != "0" else "1")
+    assert client.get(f"{path}?exp={params['exp']}&sig={bad_sig}").status_code == 403
+    assert client.get(f"{path}?exp={int(params['exp']) + 60}&sig={params['sig']}").status_code == 403  # longer life
+
+    old = filelinks.signed_url("certificate", doc["id"], now=time.time() - filelinks.LINK_TTL - 1)
+    assert client.get(old).json()["code"] == "file_link_expired"
+    too_long = int(time.time()) + filelinks.LINK_TTL * 10
+    forged = f"{path}?exp={too_long}&sig={filelinks._sig('certificate', doc['id'], too_long)}"
+    assert client.get(forged).status_code == 403  # even a correctly signed link can't live longer than LINK_TTL

@@ -2,7 +2,7 @@
 // classes (create / edit / students), teachers, users, discipline.
 import {
   api, avatar, busy, codeBadge, confirmSheet, empty, errorBox, fmtCompact, fmtDate, fmtDateTime, fmtNumber, fmtPrice, fmtSchedule, fmtTime, formData, go, html, icon, loading,
-  mount, on, openSheet, periodLabel, ratingBadge, state, strikesDots, subjectIcon, subjectInfo, toast, toastError,
+  mount, on, openLink, openSheet, periodLabel, ratingBadge, state, strikesDots, subjectIcon, subjectInfo, toast, toastError,
 } from '../core.js';
 import { LANGUAGE_CODES, subjectName, t } from '../i18n.js';
 import { documentList, paymentStatus } from './components.js';
@@ -11,7 +11,6 @@ const TABS = ['overview', 'payments', 'classes', 'teachers', 'users', 'disciplin
 let stats = {};
 let cache = {};
 let sheetRef = null;
-let receiptUrls = [];
 
 export async function render(view, params, query, alive) {
   const tab = TABS.includes(params.tab) ? params.tab : 'overview';
@@ -23,8 +22,6 @@ export async function render(view, params, query, alive) {
     if (!alive()) return;
     mount(document.getElementById('admin-tabs'), tabs(tab));
     const body = document.getElementById('admin-body');
-    receiptUrls.forEach((u) => URL.revokeObjectURL(u));
-    receiptUrls = [];
     await PAGES[tab](body, query, alive);
   } catch (err) {
     if (alive()) mount(document.getElementById('admin-body'), errorBox(err));
@@ -371,8 +368,8 @@ async function payments(body, query, alive) {
       html`<button class="${s === status ? 'active' : ''}" data-action="nav" data-to="/admin/payments?status=${s}">${t(s === 'all' ? 'all' : `payment_${s}`)}</button>`)}</div>
     ${list.length ? html`<div class="stack">${list.map((p) => html`
       <div class="card card-pad row" style="align-items:flex-start;flex-wrap:wrap">
-        <button class="receipt-thumb" data-action="receipt-view" data-id="${p.id}" data-pdf="${p.receipt_type === 'application/pdf' ? '1' : ''}" aria-label="${t('view_receipt')}">
-          ${p.receipt_type === 'application/pdf' ? '📄' : html`<img data-receipt="${p.id}" alt="">`}</button>
+        <button class="receipt-thumb" data-action="file-view" data-url="${p.receipt_url}" data-title="${t('receipt')}" data-pdf="${p.receipt_type === 'application/pdf' ? '1' : ''}" aria-label="${t('view_receipt')}">
+          ${p.receipt_type === 'application/pdf' ? '📄' : html`<img src="${p.receipt_url}" alt="" loading="lazy">`}</button>
         <div class="grow" style="min-width:200px">
           <div class="between"><div class="bold">${p.student.full_name}</div>${paymentStatus(p.status)}</div>
           <div class="tiny muted">${[p.student.phone, p.student.telegram_username].filter(Boolean).join(' · ')}</div>
@@ -387,26 +384,30 @@ async function payments(body, query, alive) {
             <button class="btn btn-danger-soft btn-sm" data-action="pay-reject" data-id="${p.id}">${t('reject')}</button></div>` : ''}
         </div>
       </div>`)}</div>` : html`<div class="card">${empty('🧾', t('no_payments'))}</div>`}`);
-  // Receipts are private: load them with the auth header and show as blob URLs.
-  body.querySelectorAll('img[data-receipt]').forEach(async (img) => {
-    try {
-      const url = URL.createObjectURL(await api(`/api/admin/payments/${img.dataset.receipt}/receipt`, { blob: true }));
-      receiptUrls.push(url);
-      img.src = url;
-    } catch { img.replaceWith('🧾'); }
-  });
 }
 
 on('nav', (el) => go(el.dataset.to));
-on('receipt-view', async (el) => {
-  try {
-    const blob = await api(`/api/admin/payments/${el.dataset.id}/receipt`, { blob: true });
-    const url = URL.createObjectURL(blob);
-    receiptUrls.push(url);
-    if (el.dataset.pdf) { window.open(url, '_blank', 'noopener'); return; }
-    openSheet({ title: t('receipt'), wide: true, body: html`<img src="${url}" alt="${t('receipt')}" style="margin:0 auto;max-height:75vh;border-radius:12px">` });
-  } catch (err) { toastError(err); }
+
+// Receipts and certificates are private. The admin lists carry a short-lived signed link per file (app/filelinks.py):
+// pictures load straight from it (blob: URLs don't show reliably in Telegram's WebView), and PDFs open in the phone's
+// browser. Both happen right inside the tap, with no await first: Telegram and popup blockers ignore openLink /
+// window.open calls that come after one.
+on('file-view', (el) => {
+  const { url, title, pdf } = el.dataset;
+  if (pdf) { openFile(url); return; }
+  const sheet = openSheet({
+    title, wide: true,
+    body: html`<div class="file-view"><span class="spinner"></span><img alt="${title}" hidden></div>`,
+    foot: html`<button class="btn btn-outline" data-action="file-open" data-url="${url}">${icon('external')} ${t('open_in_browser')}</button>`,
+  });
+  const box = sheet.el.querySelector('.file-view');
+  const img = box.querySelector('img');
+  img.addEventListener('load', () => { img.hidden = false; box.querySelector('.spinner')?.remove(); });
+  img.addEventListener('error', () => mount(box, html`<p class="small muted">${t('file_not_loaded')}</p>`));
+  img.src = url;
 });
+on('file-open', (el) => openFile(el.dataset.url));
+const openFile = (url) => openLink(new URL(url, location.href).href);
 on('pay-approve', async (el) => {
   await busy(el, async () => {
     try {
@@ -675,15 +676,6 @@ on('tutor-reject', async (form) => {
       reload();
     } catch (err) { toastError(err); }
   });
-});
-on('doc-view', async (el) => {
-  try {
-    const blob = await api(`/api/admin/tutors/${el.dataset.tutor}/documents/${el.dataset.id}`, { blob: true });
-    const url = URL.createObjectURL(blob);
-    receiptUrls.push(url);
-    if (el.dataset.pdf) { window.open(url, '_blank', 'noopener'); return; }
-    openSheet({ title: t('certificates'), wide: true, body: html`<img src="${url}" alt="" style="margin:0 auto;max-height:75vh;border-radius:12px">` });
-  } catch (err) { toastError(err); }
 });
 
 // ---------- users ----------

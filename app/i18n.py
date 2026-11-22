@@ -243,6 +243,11 @@ MESSAGES: dict[str, dict[str, str]] = {
         "en": "This teacher hasn't uploaded any certificates, so they can't be approved",
     },
     "document_not_found": {"uz": "Hujjat topilmadi", "ru": "Документ не найден", "en": "Document not found"},
+    "file_link_expired": {
+        "uz": "Havolaning muddati tugagan. Admin panelida sahifani yangilang va qayta oching",
+        "ru": "Срок действия ссылки истёк. Обновите страницу в админ-панели и откройте снова",
+        "en": "This link has expired. Reload the page in the admin panel and open it again",
+    },
     "invalid_language_code": {
         "uz": "Til kursi uchun tilni ro'yxatdan tanlang",
         "ru": "Для языкового курса выберите язык из списка",

@@ -2,15 +2,14 @@ from datetime import datetime, timedelta
 from typing import Literal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, File, Query, UploadFile
-from fastapi.responses import FileResponse
 from sqlalchemy import delete, func, or_, select
 from sqlalchemy.orm import Session as DbSession, selectinload
 
-from app import analytics, cache
+from app import analytics, cache, filelinks
 from app.auth import require_admin
 from app.database import get_db
 from app.i18n import ApiError
-from app.models import Enrollment, Group, Lesson, LessonRating, Payment, Session, TutorDocument, User, utcnow
+from app.models import Enrollment, Group, Lesson, LessonRating, Payment, Session, User, utcnow
 from app.notify import notify
 from app.routers.tutor import apply_strike
 from app.schemas import AssignStudentIn, BlockIn, GroupIn, PaymentReviewIn, StrikeIn, TutorDecisionIn
@@ -19,7 +18,7 @@ from app.services import (
     tutor_card, tutor_ratings, user_brief,
 )
 from app.uploads import (
-    CERTIFICATES, MEDIA_TYPES, POSTERS, delete_stored, media_type, receipt_path, save_poster, stored_path,
+    MEDIA_TYPES, POSTERS, delete_stored, save_poster,
 )
 
 router = APIRouter(prefix="/api/admin", tags=["admin"])
@@ -138,6 +137,7 @@ def list_payments(
             "created_at": iso(p.created_at),
             "reviewed_at": iso(p.reviewed_at),
             "receipt_type": MEDIA_TYPES.get("." + p.receipt_filename.rsplit(".", 1)[-1], "application/octet-stream"),
+            "receipt_url": filelinks.signed_url("receipt", p.id),
             "student": {**user_brief(p.student), "phone": p.student.phone or ""},
             "group": {
                 "id": p.group.id, "code": p.group.code, "title": p.group.title, "price": p.group.price,
@@ -146,18 +146,6 @@ def list_payments(
         }
         for p in payments
     ]
-
-
-@router.get("/payments/{payment_id}/receipt")
-def payment_receipt(payment_id: int, _: User = Depends(require_admin), db: DbSession = Depends(get_db)):
-    payment = db.get(Payment, payment_id)
-    path = receipt_path(payment.receipt_filename) if payment else None
-    if path is None:
-        raise ApiError("payment_not_found", 404)
-    return FileResponse(
-        path, media_type=MEDIA_TYPES.get(path.suffix, "application/octet-stream"),
-        headers={"Cache-Control": "private, no-store"},
-    )
 
 
 @router.post("/payments/{payment_id}/review")
@@ -346,19 +334,10 @@ def list_tutors(_: User = Depends(require_admin), db: DbSession = Depends(get_db
             "groups_count": group_counts.get(t.id, 0),
             "created_at": iso(t.created_at),
             "review_note": t.tutor_review_note or "",
-            "documents": [document_dict(d) for d in t.documents],
+            "documents": [{**document_dict(d), "url": filelinks.signed_url("certificate", d.id)} for d in t.documents],
         }
         for t in tutors
     ]
-
-
-@router.get("/tutors/{tutor_id}/documents/{doc_id}")
-def tutor_document(tutor_id: int, doc_id: int, _: User = Depends(require_admin), db: DbSession = Depends(get_db)):
-    doc = db.get(TutorDocument, doc_id)
-    path = stored_path(CERTIFICATES, doc.filename) if doc is not None and doc.tutor_id == tutor_id else None
-    if path is None:
-        raise ApiError("document_not_found", 404)
-    return FileResponse(path, media_type=media_type(path.name), headers={"Cache-Control": "private, no-store"})
 
 
 @router.post("/tutors/{tutor_id}/decision")

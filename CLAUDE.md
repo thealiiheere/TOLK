@@ -19,7 +19,7 @@ Roles: `student`, `tutor` (shown as "teacher" in the UI), `admin`. Production: A
 
 ```bash
 python run.py                         # migrate + (demo seed if DEMO_MODE) + uvicorn --reload on :8000 (PORT=... to change)
-python -m pytest                      # tests/ only (pytest.ini; signed initData, temp SQLite, cache off or FakeRedis; ~36 tests)
+python -m pytest                      # tests/ only (pytest.ini; signed initData, temp SQLite, cache off or FakeRedis; ~38 tests)
 python -m app.test_redis              # Redis connection test: run AS A MODULE from the project folder, exit 0 = OK
 python -m app.seed [--reset]          # demo data; --reset drops all tables (refused in production)
 alembic revision --autogenerate -m "msg"   # after changing app/models.py, then review the file
@@ -58,6 +58,8 @@ app/
                  the browser's getTimezoneOffset), overview() = revenue / active users / new users / enrollments per
                  period (one CASE column per period, one query per number), seats, recent payments
   ratelimit.py   Redis fixed-window limits (LIMITS): ratelimit.check(name, who) → 429 too_many_requests + Retry-After
+  filelinks.py   signed, short-lived links (HMAC keyed from the bot token, LINK_TTL 2 h, one file each) to private
+                 uploads: the admin lists carry `url` / `receipt_url`, served by routers/files.py without a session
   test_redis.py  `python -m app.test_redis`: ping + write/read/delete round trip, prints version and memory limit
   uploads.py     file storage under upload_dir: receipts/ + certificates/ (private, admin-only download) and posters/
                  (public). Magic-byte type check, size limit, random names, read_upload() validates before
@@ -75,10 +77,12 @@ app/
     tutor.py     /api/tutor: dashboard, documents (GET/POST multipart), groups/{id}/students, lessons (POST/PATCH),
                  lessons/{id}/cancel|complete, strikes
     admin.py     /api/admin: stats, overview (?period=day|week|month|year&back=N&tz=offset), lessons (?start&end,
-                 ≤ 45 days, calendar), payments (+receipt, review), groups CRUD (+students add/remove,
+                 ≤ 45 days, calendar), payments (+receipt_url, review), groups CRUD (+students add/remove,
                  +poster POST multipart / DELETE),
-                 tutors (+decision with comment, +documents/{doc_id} file), users (+block, +remove-teacher),
+                 tutors (+decision with comment, documents[].url), users (+block, +remove-teacher),
                  violations, strikes
+    files.py     /api/files/{certificate|receipt}/{id}?exp&sig: private file through a signed link (403
+                 file_link_expired), inline, no-store, CSP frame-ancestors 'none' only (lets the browser's PDF viewer run)
   static/
     index.html   shell only (appbar, #view, tabbar, #toasts)
     css/app.css  "Bright" design: tokens on :root, dark theme via [data-theme=dark] (synced with Telegram colorScheme)
@@ -244,7 +248,10 @@ docker-compose.yml  alternative Docker deployment (caddy + web + bot + db) — N
   sticky panels — keep that when adding sticky/fixed elements at the top.
 - telegram-web-app.js reports `colorScheme: 'light'` even outside Telegram: only trust it when `inTelegram()`,
   otherwise use `prefers-color-scheme` (app.js `applyTheme`).
-- Receipts and certificates are never publicly served; the admin UI fetches them with the bearer token (blob URLs).
+- Receipts and certificates are never publicly served: only through signed links (app/filelinks.py) handed to admins.
+  Don't go back to fetch-with-token + blob: URLs (Telegram's Android WebView didn't show them), and never call
+  `openLink` / `window.open` after an `await` (Telegram and popup blockers silently ignore it): the admin `file-view`
+  handler shows pictures in a sheet and opens PDFs in the phone's browser right inside the tap.
   Posters are the only public uploads.
 - The Browser pane often can't screenshot when the app window is hidden, and lazy images don't load there: verify
   layout with getBoundingClientRect() via javascript_tool and fetch() the image URL instead of waiting on onload.

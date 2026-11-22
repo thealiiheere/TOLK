@@ -14,7 +14,7 @@ from app import cache
 from app.config import APP_VERSION, settings
 from app.database import SessionLocal
 from app.i18n import MESSAGES, ApiError, lang_from_headers, t
-from app.routers import admin, auth, catalog, student, tutor
+from app.routers import admin, auth, catalog, files, student, tutor
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("tolk")
@@ -61,7 +61,11 @@ async def security_headers(request: Request, call_next):
     response = await call_next(request)
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
     response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
-    response.headers.setdefault("Content-Security-Policy", CSP)
+    # A private file opened on its own (a PDF in the phone's browser) must not get the app's policy: it would block
+    # the browser's PDF viewer. It is served as image/pdf with nosniff, and nobody may frame it.
+    response.headers.setdefault(
+        "Content-Security-Policy", "frame-ancestors 'none'" if request.url.path.startswith("/api/files/") else CSP
+    )
     if settings.is_production:
         response.headers.setdefault("Strict-Transport-Security", "max-age=31536000")
     path = request.url.path
@@ -115,7 +119,7 @@ async def unhandled_error_handler(request: Request, exc: Exception):
 
 # ---------- routes ----------
 
-for module in (auth, catalog, student, tutor, admin):
+for module in (auth, catalog, student, tutor, admin, files):
     app.include_router(module.router)
 
 
