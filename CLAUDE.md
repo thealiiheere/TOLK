@@ -163,8 +163,9 @@ docker-compose.yml  alternative Docker deployment (caddy + web + bot + db) — N
   payments, homework. **Streak** (`student.learning_streak`, in the dashboard) counts local class days (tz = the browser's
   getTimezoneOffset) from `LessonRecord`s of completed lessons: a day with every lesson attended = +1, any missed
   lesson that day = back to 0; days without lessons, cancelled and not-yet-completed lessons don't count. Returns
-  current / best / last 6 days. **Calendar** dots: filled = a real lesson (class color), hollow = the class's usual
-  weekday from today on (parsed from the free-text schedule by `scheduleWeekdays` in i18n.js; [] for anything it can't
+  current / best / last 6 days. **Calendar** dots sit on the day number's top-right corner: class color = a real
+  lesson, paler (`.cal-dot.usual`) = the class's usual weekday from today on (parsed from the free-text schedule
+  by `scheduleWeekdays` in i18n.js; [] for anything it can't
   read) with no lesson created yet; attended day = orange ring, missed = dashed red ring.
 - **Avatars**: no photo uploads. Users pick one of 10 preset pictures (`app/static/img/avatars/avatar-01..10.webp`,
   `AVATAR_COUNT` in models.py and core.js) at sign-up (one preselected at random) or from the Profile page sheet;
