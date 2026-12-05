@@ -301,6 +301,59 @@ def test_three_strikes_hide_lesson_link(client):
     assert student.get("/api/student/dashboard").json()["upcoming_lessons"][0]["meet_link"]
 
 
+def test_learning_streak_and_calendar(client):
+    admin = make_admin(client)
+    tutor = make_tutor(client, admin)
+    group_id = make_group(admin, tutor.user["id"])
+    student = make_student(client)
+    enroll_and_approve(admin, student, group_id)
+    me = student.user["id"]
+    assert student.get("/api/student/dashboard").json()["streak"] == {"current": 0, "best": 0, "recent": []}
+
+    def lesson(n, hours_ago, attended=None, cancel=False):
+        res = tutor.post("/api/tutor/lessons", json={
+            "group_id": group_id, "starts_at": SOON(days=2), "meet_link": f"https://meet.google.com/aaa-bbbb-{n:03d}",
+        })
+        assert res.status_code == 200, res.text
+        lesson_id = res.json()["id"]
+        if cancel:
+            assert tutor.post(f"/api/tutor/lessons/{lesson_id}/cancel").status_code == 200
+        move_lesson_to_past(lesson_id, hours=hours_ago)
+        if attended is not None:
+            done = tutor.post(f"/api/tutor/lessons/{lesson_id}/complete", json={
+                "records": [{"student_id": me, "attended": attended, "hw_status": "none"}],
+            })
+            assert done.status_code == 200, done.text
+        return lesson_id
+
+    # One lesson a day, 24 h apart: attended, attended, missed, attended
+    lesson(1, 96 + 3, attended=True)
+    lesson(2, 72 + 3, attended=True)
+    missed = lesson(3, 48 + 3, attended=False)
+    lesson(4, 24 + 3, attended=True)
+    lesson(5, 3)  # ended but not completed yet: doesn't count
+    cancelled = lesson(6, 5, cancel=True)  # cancelled: doesn't count, not on the calendar
+    streak = student.get("/api/student/dashboard", params={"tz": -300}).json()["streak"]
+    assert streak["current"] == 1 and streak["best"] == 2
+    assert [d["attended"] for d in streak["recent"]] == [True, True, False, True]
+    assert student.get("/api/student/dashboard", params={"tz": 5000}).status_code == 422
+
+    start, end = SOON(days=-6), SOON(days=3)
+    cal = student.get("/api/student/calendar", params={"start": start, "end": end})
+    assert cal.status_code == 200, cal.text
+    rows = cal.json()
+    assert len(rows) == 5 and cancelled not in [r["id"] for r in rows]
+    assert next(r for r in rows if r["id"] == missed)["attended"] is False
+    assert all("meet_link" not in r for r in rows)
+    assert [r["attended"] for r in rows] == [True, True, False, True, None]
+    too_long = student.get("/api/student/calendar", params={"start": SOON(days=-60), "end": end})
+    assert too_long.status_code == 422 and too_long.json()["code"] == "validation_error"
+    # Someone else's calendar is empty; admins are not learners
+    other = make_student(client, tg_id=3001, name="Student Two")
+    assert other.get("/api/student/calendar", params={"start": start, "end": end}).json() == []
+    assert admin.get("/api/student/calendar", params={"start": start, "end": end}).status_code == 403
+
+
 def test_group_capacity_and_admin_management(client):
     admin = make_admin(client)
     tutor = make_tutor(client, admin)

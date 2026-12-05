@@ -1,7 +1,7 @@
-from datetime import timedelta
+from datetime import date, datetime, timedelta
 
-from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, UploadFile
-from sqlalchemy import select
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, Query, UploadFile
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session as DbSession, selectinload
 
 from app import ratelimit
@@ -33,8 +33,70 @@ def _ratable(db: DbSession, user: User, lesson: Lesson) -> str | None:
     return None
 
 
+def learning_streak(db: DbSession, user: User, tz_offset: int = 0) -> dict:
+    """Class-day streak from the attendance teachers record when they complete a lesson.
+
+    Each local calendar day with completed lessons of the student counts once: +1 if they attended every lesson
+    that day, back to 0 if they missed one. Days without lessons (and cancelled / not yet completed lessons) don't
+    count either way, so weekends never break it. `tz_offset` = JS getTimezoneOffset() (Tashkent = -300).
+    """
+    rows = db.execute(
+        select(Lesson.starts_at, LessonRecord.attended)
+        .join(LessonRecord, LessonRecord.lesson_id == Lesson.id)
+        .where(LessonRecord.student_id == user.id, Lesson.status == "completed")
+    ).all()
+    shift = timedelta(minutes=tz_offset)
+    days: dict[date, bool] = {}
+    for starts_at, attended in rows:
+        day = (aware(starts_at) - shift).date()
+        days[day] = days.get(day, True) and bool(attended)
+    current = best = 0
+    for day in sorted(days):
+        current = current + 1 if days[day] else 0
+        best = max(best, current)
+    recent = [{"date": d.isoformat(), "attended": days[d]} for d in sorted(days)[-6:]]
+    return {"current": current, "best": best, "recent": recent}
+
+
+@router.get("/calendar")
+def calendar(
+    start: datetime, end: datetime, user: User = Depends(require_learner), db: DbSession = Depends(get_db),
+):
+    """The student's lessons starting in [start, end) (at most 45 days, i.e. one month grid) for the calendar:
+    classes they are enrolled in plus any lesson they have an attendance record for. No meeting links here."""
+    start, end = aware(start), aware(end)
+    if not timedelta(0) < end - start <= timedelta(days=45):
+        raise ApiError("validation_error", 422)
+    group_ids = select(Enrollment.group_id).where(Enrollment.student_id == user.id)
+    my_records = select(LessonRecord.lesson_id).where(LessonRecord.student_id == user.id)
+    lessons = db.scalars(
+        select(Lesson).options(selectinload(Lesson.group))
+        .where(
+            Lesson.starts_at >= start, Lesson.starts_at < end, Lesson.status != "cancelled",
+            or_(Lesson.group_id.in_(group_ids), Lesson.id.in_(my_records)),
+        )
+        .order_by(Lesson.starts_at).limit(300)
+    ).all()
+    attended = dict(db.execute(
+        select(LessonRecord.lesson_id, LessonRecord.attended).where(
+            LessonRecord.student_id == user.id, LessonRecord.lesson_id.in_([x.id for x in lessons]),
+        )
+    ).all()) if lessons else {}
+    return [
+        {
+            "id": x.id, "group_id": x.group_id, "group_title": x.group.title, "starts_at": iso(x.starts_at),
+            "duration_min": x.duration_min, "status": x.status, "topic": x.topic, "attended": attended.get(x.id),
+        }
+        for x in lessons
+    ]
+
+
 @router.get("/dashboard")
-def dashboard(user: User = Depends(require_learner), db: DbSession = Depends(get_db)):
+def dashboard(
+    tz: int = Query(0, ge=-840, le=840),
+    user: User = Depends(require_learner),
+    db: DbSession = Depends(get_db),
+):
     enrollments = db.scalars(
         select(Enrollment)
         .where(Enrollment.student_id == user.id)
@@ -95,6 +157,7 @@ def dashboard(user: User = Depends(require_learner), db: DbSession = Depends(get
     ).all()
 
     return {
+        "streak": learning_streak(db, user, tz),
         "classes": classes,
         "upcoming_lessons": upcoming,
         "to_rate": list(reversed(to_rate)),

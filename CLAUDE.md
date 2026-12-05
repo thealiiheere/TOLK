@@ -19,7 +19,7 @@ Roles: `student`, `tutor` (shown as "teacher" in the UI), `admin`. Production: A
 
 ```bash
 python run.py                         # migrate + (demo seed if DEMO_MODE) + uvicorn --reload on :8000 (PORT=... to change)
-python -m pytest                      # tests/ only (pytest.ini; signed initData, temp SQLite, cache off or FakeRedis; ~39 tests)
+python -m pytest                      # tests/ only (pytest.ini; signed initData, temp SQLite, cache off or FakeRedis; ~40 tests)
 python -m app.test_redis              # Redis connection test: run AS A MODULE from the project folder, exit 0 = OK
 python -m app.seed [--reset]          # demo data; --reset drops all tables (refused in production)
 alembic revision --autogenerate -m "msg"   # after changing app/models.py, then review the file
@@ -73,7 +73,8 @@ app/
                  teacher-application (MULTIPART: subjects, bio, certificates[]; a student applies to teach)
     catalog.py   /api/catalog (public): filters, groups (filters + sort + q search), groups/{id}, tutors/{id},
                  posters/{name} (immutable cache)
-    student.py   /api/student: dashboard, enroll (multipart receipt), lessons/{id}/rate, homework
+    student.py   /api/student: dashboard (?tz=offset → streak), calendar (?start&end, ≤ 45 days, no meet links),
+                 enroll (multipart receipt), lessons/{id}/rate, homework
     tutor.py     /api/tutor: dashboard, documents (GET/POST multipart), groups/{id}/students, lessons (POST/PATCH),
                  lessons/{id}/cancel|complete, strikes
     admin.py     /api/admin: stats, overview (?period=day|week|month|year&back=N&tz=offset), lessons (?start&end,
@@ -158,6 +159,13 @@ docker-compose.yml  alternative Docker deployment (caddy + web + bot + db) — N
   platform totals; recent payments table. From 960 px the admin tabs are a sidebar (`.admin-shell` in app.css).
 - **Admins**: users in `ADMIN_TELEGRAM_IDS` are promoted at sign-in AND on their next authenticated request
   (`auth.get_current_user_optional`), so editing the env var + restarting is enough.
+- **My learning** (`#/my`, pages/student.js): streak card, month calendar, then the chosen day's lessons, classes,
+  payments, homework. **Streak** (`student.learning_streak`, in the dashboard) counts local class days (tz = the browser's
+  getTimezoneOffset) from `LessonRecord`s of completed lessons: a day with every lesson attended = +1, any missed
+  lesson that day = back to 0; days without lessons, cancelled and not-yet-completed lessons don't count. Returns
+  current / best / last 6 days. **Calendar** dots: filled = a real lesson (class color), hollow = the class's usual
+  weekday from today on (parsed from the free-text schedule by `scheduleWeekdays` in i18n.js; [] for anything it can't
+  read) with no lesson created yet; attended day = orange ring, missed = dashed red ring.
 - **Avatars**: no photo uploads. Users pick one of 10 preset pictures (`app/static/img/avatars/avatar-01..10.webp`,
   `AVATAR_COUNT` in models.py and core.js) at sign-up (one preselected at random) or from the Profile page sheet;
   stored as `User.avatar` (1..10, validated in `OnboardingIn` / `ProfileUpdateIn`). `services.user_photo()` decides what

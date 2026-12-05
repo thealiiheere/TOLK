@@ -839,3 +839,78 @@ a.ov-pay-row:hover { background: var(--surface-2); text-decoration: none; }
 .pick-avatar { display: flex; align-items: center; gap: 16px; }
 .pick-avatar h3 { font-size: 18px; font-weight: 900; }
 .pick-avatar .avatar-xl { --size: 88px; box-shadow: var(--shadow-sm); }
+
+/* ---------- My learning: streak card, month calendar with class dots, the chosen day's lessons ---------- */
+.streak-card {
+  display: flex; align-items: center; gap: 14px; width: 100%; padding: 14px 16px; text-align: left; cursor: pointer;
+  border-radius: var(--radius-lg); border: 2px solid var(--line); background: var(--accent); color: var(--accent-ink);
+  box-shadow: var(--shadow); font: inherit; transition: transform .12s ease-out;
+}
+.streak-card:active { transform: translate(2px, 2px); box-shadow: var(--shadow-sm); }
+.streak-card > svg { width: 20px; height: 20px; flex: none; }
+.streak-flame {
+  width: 56px; height: 56px; border-radius: 18px; background: #fff; border: 2px solid var(--hard); flex: none;
+  display: grid; place-items: center; transform: rotate(-5deg);
+}
+.streak-flame .flame { width: 34px; height: 34px; }
+.streak-flame.lg { width: 84px; height: 84px; border-radius: 26px; background: var(--accent); box-shadow: var(--shadow-sm); }
+.streak-flame.lg .flame { width: 52px; height: 52px; }
+.streak-count { display: block; font-size: 24px; font-weight: 900; line-height: 1.1; }
+.streak-hint { display: block; font-size: 13px; font-weight: 800; margin-top: 2px; }
+.streak-big { font-size: 40px; font-weight: 900; line-height: 1; }
+.streak-days { display: flex; justify-content: space-between; gap: 6px; padding: 12px; border-radius: var(--radius); border: 2px solid var(--line); background: var(--surface); }
+.streak-day { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 12px; font-weight: 800; color: var(--muted); text-transform: capitalize; }
+.streak-day .dot { width: 38px; height: 38px; margin-bottom: 2px; border-radius: 50%; display: grid; place-items: center; border: 2px solid var(--line); }
+.streak-day .dot svg { width: 18px; height: 18px; stroke-width: 3; }
+.streak-day.done .dot { background: var(--accent); color: var(--accent-ink); }
+.streak-day.missed .dot { background: var(--danger-soft); color: var(--danger); border-color: var(--danger); }
+.streak-rules { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; font-size: 14px; font-weight: 700; }
+.streak-rules li { display: flex; gap: 10px; }
+.streak-rules svg { width: 20px; height: 20px; flex: none; color: var(--primary); }
+.streak-rules li.miss svg { color: var(--danger); }
+.streak-goals { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.streak-goals span { padding: 10px 6px; border-radius: 16px; text-align: center; font-size: 12px; font-weight: 800; color: var(--muted); border: 2px dashed var(--border); background: var(--surface); }
+.streak-goals b { display: block; font-size: 20px; font-weight: 900; color: var(--text); }
+.streak-goals span.done { border: 2px solid var(--line); background: var(--accent-soft); color: var(--text); }
+
+.cal-card { padding: 14px 12px 12px; }
+.cal-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 4px 8px; }
+.cal-head h2 { font-size: 18px; font-weight: 900; }
+.cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); row-gap: 8px; transition: opacity .15s; }
+.cal-grid.is-loading { opacity: .6; }
+.cal-wd { text-align: center; font-size: 12px; font-weight: 900; color: var(--muted); padding-bottom: 4px; }
+.cal-day {
+  padding: 0; border: 0; background: none; cursor: pointer; color: var(--text); font: inherit;
+  display: flex; justify-content: center;
+}
+/* Dots sit on the number's top-right corner, ringed in the card color so they stay clear on filled days. */
+.cal-dots { position: absolute; top: -3px; right: -5px; display: flex; flex-direction: row-reverse; gap: 2px; pointer-events: none; }
+.cal-dots .cal-dot { box-shadow: 0 0 0 2px var(--surface); }
+.cal-num {
+  position: relative; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; font-size: 14px; font-weight: 800;
+  border: 2px solid transparent; transition: background .12s, transform .12s ease-out;
+}
+.cal-day:hover .cal-num { background: var(--surface-2); }
+.cal-day:active .cal-num { transform: scale(.94); }
+.cal-day.out .cal-num { color: var(--faint); }
+.cal-day.attended .cal-num { background: var(--accent-soft); border-color: var(--accent); }
+.cal-day.missed .cal-num { border-color: var(--danger); border-style: dashed; }
+.cal-day.today .cal-num { border-color: var(--line); }
+.cal-day.sel .cal-num { background: var(--primary); color: var(--primary-ink); border-color: var(--line); }
+.cal-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--tone, var(--muted)); box-sizing: border-box; flex: none; }
+.cal-dot.usual { background: var(--faint); background: color-mix(in srgb, var(--tone, var(--muted)) 45%, var(--surface)); }
+.cal-dot.tone-x { --tone: var(--muted); }
+.cal-legend {
+  display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 8px; padding: 10px 6px 0; border-top: 2px dashed var(--border);
+  font-size: 12px; font-weight: 800; color: var(--muted);
+}
+.cal-legend > span { display: inline-flex; align-items: center; gap: 6px; }
+.cal-legend .cal-dot { width: 7px; height: 7px; }
+.cal-key-attended { width: 14px; height: 14px; border-radius: 50%; background: var(--accent-soft); border: 2px solid var(--accent); box-sizing: border-box; }
+.cal-next {
+  margin-top: 10px; display: inline-flex; align-items: center; gap: 4px; padding: 6px 4px; border: 0; background: none;
+  color: var(--primary); font: inherit; font-size: 14px; font-weight: 800; cursor: pointer; text-align: left;
+}
+.cal-next svg { width: 16px; height: 16px; flex: none; }
+.usual-row { display: flex; align-items: center; gap: 12px; border-style: dashed; box-shadow: none; }
+.usual-bar { width: 6px; align-self: stretch; border-radius: 3px; background: var(--tone); flex: none; }

@@ -282,9 +282,34 @@ const D = {
   avatar_10: ['Bantikli qiz', 'Девушка с бантом', 'Girl with a bow'],
 
   // student dashboard
+  streak_title: ['Seriya', 'Серия', 'Streak'],
+  streak_days: ['{n} kunlik seriya', 'Серия: {n} дн.', '{n}-day streak'],
+  streak_zero_title: ['Seriyani boshlang', 'Начните серию', 'Start your streak'],
+  streak_keep_today: ["Bugun {time} da «{title}» darsiga qatnashing va seriyani davom ettiring", 'Придите сегодня в {time} на «{title}», чтобы продолжить серию', "Join today's {title} at {time} to keep it going"],
+  streak_next: ['Keyingi dars: {when}', 'Следующий урок: {when}', 'Next lesson: {when}'],
+  streak_attend_to_start: ["Har bir darsga qatnashing va seriya o'sib boradi", 'Посещайте каждый урок, и серия будет расти', 'Attend every lesson and watch it grow'],
+  streak_in_a_row: ["kun ketma-ket, dars qoldirmasdan", 'дн. подряд без пропусков', 'days in a row without missing a class'],
+  streak_best: ['Rekord: {n} kun', 'Рекорд: {n} дн.', 'Best: {n} days'],
+  streak_recent: ['Oxirgi dars kunlari', 'Последние дни с уроками', 'Recent class days'],
+  streak_none_yet: ["Hali yakunlangan dars yo'q", 'Пока нет завершённых уроков', 'No completed lessons yet'],
+  streak_rule_attend: ["Qatnashgan har bir dars kuni seriyaga 1 qo'shadi.", 'Каждый день с посещённым уроком добавляет 1.', 'Every class day you attend adds 1 to your streak.'],
+  streak_rule_rest: ['Darssiz kunlar seriyani uzmaydi, dam olish kunlari xavfsiz.', 'Дни без уроков не прерывают серию, выходные не страшны.', 'Days without classes never break it, so weekends are safe.'],
+  streak_rule_miss: ["Darsni qoldirsangiz, seriya 0 dan boshlanadi. Bekor qilingan darslar hisobga olinmaydi.", 'Пропуск урока обнуляет серию. Отменённые уроки не считаются.', "Missing a lesson starts it again from 0. Cancelled lessons don't count."],
+  streak_rule_update: ["Seriya o'qituvchi darsni yakunlab, davomatni belgilaganda yangilanadi.", 'Серия обновляется, когда преподаватель завершает урок и отмечает посещаемость.', 'It updates when your teacher completes the lesson and marks attendance.'],
+  streak_milestone: ['{n} kun', '{n} дн.', '{n} days'],
+  calendar: ['Kalendar', 'Календарь', 'Calendar'],
+  prev_month: ['Oldingi oy', 'Предыдущий месяц', 'Previous month'],
+  next_month: ['Keyingi oy', 'Следующий месяц', 'Next month'],
+  cal_today: ['Bugun', 'Сегодня', 'Today'],
+  cal_has_lessons: ['darslar bor', 'есть уроки', 'has lessons'],
+  cal_usual_day: ['Odatiy dars kuni, hali rejalashtirilmagan', 'Обычный день занятий, урок ещё не назначен', 'Usual class day, not scheduled yet'],
+  cal_attended: ['Qatnashildi', 'Посещено', 'Attended'],
+  cal_missed: ['Qoldirildi', 'Пропущено', 'Missed'],
+  cal_waiting: ["O'qituvchi yakunlashini kutmoqda", 'Ждёт завершения преподавателем', 'Waiting for the teacher to complete it'],
+  cal_no_lessons: ["Bu kuni dars yo'q", 'В этот день уроков нет', 'No lessons this day'],
+  cal_next: ['Keyingi: {title} · {when}', 'Далее: {title} · {when}', 'Next: {title} · {when}'],
   hi_name: ['Salom, {name}!', 'Привет, {name}!', 'Hi, {name}!'],
   my_learning_subtitle: ['Darslaringiz, guruhlaringiz va natijalaringiz', 'Ваши уроки, группы и прогресс', 'Your lessons, classes and progress'],
-  find_classes: ['Kurs topish', 'Найти курс', 'Find classes'],
   explore_classes: ["Kurslarni ko'rish", 'Смотреть курсы', 'Explore classes'],
   no_classes_yet: ["Siz hali hech qaysi kursga yozilmagansiz", 'Вы пока не записаны ни на один курс', "You haven't enrolled in a class yet"],
   no_classes_yet_text: ["Narx, fan va o'qituvchi reytingi bo'yicha kurs tanlang", 'Выберите курс по цене, предмету и рейтингу преподавателя', 'Pick a class by price, subject and teacher rating'],
@@ -530,6 +555,39 @@ export function translateDays(text) {
     .replace(/(\p{L})\./gu, '$1') // abbreviation dots ("Mon.")
     .replace(/(\p{L})\s+(?=\p{L})/gu, '$1 / ') // "Mon Wed" lists
     .replace(/\s*[-–—]\s*/g, '–'); // ranges: "Mon-Fri" → "Du–Ju"
+}
+
+/** Monday → Sunday short day names in the UI language ("Du", "Пн", "Mon"). */
+export function weekdayLabels() {
+  const lang = ORDER.indexOf(current);
+  return WEEKDAYS.map(([labels]) => labels[lang]);
+}
+
+/**
+ * Weekdays (0 = Monday … 6 = Sunday) a free-text class schedule names: "Mon / Wed / Fri 19:00" → [0, 2, 4],
+ * "Du-Ju" → [0..4], "Har kuni" → all. [] when it names no day or has other words ("on request", notes).
+ */
+export function scheduleWeekdays(text) {
+  const s = String(text || '').replace(/\d{1,2}[:.]\d{2}(\s*[-–—]\s*\d{1,2}[:.]\d{2})?/g, ' ');
+  const phrase = normWord(s).replace(/[ʻʼ‘’`]/g, "'").replace(/[\s,.]+/g, ' ').trim();
+  const whole = { sched_daily: [0, 1, 2, 3, 4, 5, 6], sched_weekdays: [0, 1, 2, 3, 4], sched_weekends: [5, 6], sched_on_request: [] };
+  for (const [key, spellings] of Object.entries(SCHEDULE_PHRASES)) if (spellings.includes(phrase)) return whole[key];
+  const tokens = s.match(/\p{L}+|[-–—]/gu) || [];
+  const days = new Set();
+  for (let i = 0; i < tokens.length; i += 1) {
+    const w = normWord(tokens[i]);
+    if (DAY_CONNECTORS.has(w)) continue;
+    if (/^[-–—]$/.test(w)) {
+      const from = DAY_INDEX.get(normWord(tokens[i - 1] || ''));
+      const to = DAY_INDEX.get(normWord(tokens[i + 1] || ''));
+      if (from === undefined || to === undefined) return [];
+      for (let d = from; d !== to; d = (d + 1) % 7) days.add(d);
+      continue;
+    }
+    if (!DAY_INDEX.has(w)) return [];
+    days.add(DAY_INDEX.get(w));
+  }
+  return [...days].sort((a, b) => a - b);
 }
 
 export function subjectName(code) {
