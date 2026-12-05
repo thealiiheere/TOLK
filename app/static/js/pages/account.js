@@ -1,6 +1,6 @@
 // Sign in, first-time sign-up (student or teacher) and profile settings.
 import {
-  api, avatar, busy, completeLogin, errorBox, formData, go, homeFor, html, icon, inTelegram, loading, mount, on,
+  AVATAR_COUNT, api, avatar, avatarUrl, busy, completeLogin, errorBox, formData, go, homeFor, html, icon, inTelegram, loading, mount, on,
   openSheet, setToken, setUser, state, storage, toast, toastError,
 } from '../core.js';
 import { LANGS, getLang, setLang, t } from '../i18n.js';
@@ -96,16 +96,23 @@ on('demo-login', async (el) => {
 
 // ---------- onboarding ----------
 let chosenRole = 'student';
+let chosenAvatar = null;
 
 export function renderOnboarding(view) {
   const u = state.user;
   if (u.onboarded) return go(homeFor(u));
+  chosenAvatar ||= u.avatar || 1 + Math.floor(Math.random() * AVATAR_COUNT);
   mount(view, html`
     <div class="container"><div class="auth-wrap" style="max-width:560px">
       <div class="card card-pad stack-lg">
         <div><h2>${t('welcome_title', { name: u.full_name.split(' ')[0] })}</h2><p class="muted mt">${t('welcome_text')}</p></div>
         <div class="role-cards" id="role-cards">${roleCards()}</div>
         <form class="stack" data-submit="onboard">
+          <div class="pick-avatar">
+            <span class="avatar avatar-xl" data-avatar-preview><img src="${avatarUrl(chosenAvatar)}" alt=""></span>
+            <div><h3>${t('pick_avatar')}</h3><p class="small muted">${t('pick_avatar_hint')}</p></div>
+          </div>
+          ${avatarChoices(chosenAvatar)}
           <label class="field"><span>${t('full_name')}</span><input class="input" name="full_name" required minlength="2" maxlength="120" value="${u.full_name}"></label>
           <label class="field"><span>${t('phone')} <span class="faint">(${t('optional')})</span></span>
             <input class="input" name="phone" type="tel" maxlength="32" placeholder="+998 90 123 45 67" value="${u.phone}"></label>
@@ -144,6 +151,7 @@ on('onboard', async (form) => {
   const fd = new FormData();
   fd.append('role', chosenRole);
   ['full_name', 'phone', 'subjects', 'bio'].forEach((k) => fd.append(k, data[k] || ''));
+  if (data.avatar) fd.append('avatar', data.avatar);
   if (chosenRole === 'tutor') [...form.certificates.files].forEach((f) => fd.append('certificates', f));
   await busy(form.querySelector('[type=submit]'), async () => {
     try {
@@ -157,37 +165,135 @@ on('onboard', async (form) => {
 });
 
 // ---------- profile ----------
+// One card with the avatar and the name, then rows that each open a small sheet and save one thing.
 export function renderProfile(view) {
   const u = state.user;
-  const roleLabel = t(`role_${u.role}`);
+  const contact = state.config.support_contact || '';
+  const supportHref = contact.startsWith('@') ? `https://t.me/${contact.slice(1)}` : '';
+  const row = (action, ico, label, value) => html`<button type="button" class="settings-row" data-action="${action}">
+    <span class="settings-ico">${icon(ico)}</span><span class="grow bold">${label}</span>
+    <span class="settings-value">${value}</span>${icon('chev-right')}</button>`;
   mount(view, html`
-    <div class="container" style="max-width:680px">
+    <div class="container" style="max-width:560px">
       <div class="page-head"><div><h1>${t('profile')}</h1></div></div>
-      <div class="card card-pad stack-lg">
-        <div class="row">${avatar(u, 'avatar-lg')}<div class="grow"><h3>${u.full_name}</h3>
-          <div class="row-wrap mt"><span class="badge badge-primary">${roleLabel}</span>
+      <div class="stack-lg">
+        <section class="card profile-hero">
+          <div class="profile-avatar">
+            <button type="button" class="avatar-btn" data-action="avatar-open" aria-label="${t('change_avatar')}">${avatar(u, 'avatar-xl')}</button>
+            <button type="button" class="avatar-edit" data-action="avatar-open" aria-label="${t('change_avatar')}">${icon('edit')}</button>
+          </div>
+          <div class="profile-name">
+            <h2>${u.full_name}</h2>
+            <button type="button" class="btn btn-ghost btn-icon" data-action="name-open" aria-label="${t('edit_name')}">${icon('edit')}</button>
+          </div>
+          <div class="row-wrap" style="justify-content:center">
+            <span class="badge badge-primary">${t(`role_${u.role}`)}</span>
             ${u.role === 'tutor' ? html`<span class="badge badge-${u.tutor_status === 'approved' ? 'success' : u.tutor_status === 'rejected' ? 'danger' : 'warning'}">${t(`status_${u.tutor_status || 'pending'}`)}</span>` : ''}
-            ${u.telegram_username ? html`<span class="badge">${u.telegram_username}</span>` : ''}</div></div></div>
-        <form class="stack" data-submit="profile-save">
-          <label class="field"><span>${t('full_name')}</span><input class="input" name="full_name" required minlength="2" maxlength="120" value="${u.full_name}"></label>
-          <label class="field"><span>${t('phone')}</span><input class="input" name="phone" type="tel" maxlength="32" value="${u.phone}"></label>
-          <label class="field"><span>${t('interface_language')}</span><select class="select" name="lang">
-            ${Object.entries(LANGS).map(([code, name]) => html`<option value="${code}" ${u.lang === code ? 'selected' : ''}>${name}</option>`)}</select></label>
-          ${u.role === 'tutor' ? html`
-            <label class="field"><span>${t('subjects_you_teach')}</span><input class="input" name="subjects" maxlength="255" value="${u.subjects}"></label>
-            <label class="field"><span>${t('about_you')}</span><textarea class="textarea" name="bio" maxlength="1500">${u.bio}</textarea></label>` : ''}
-          <div class="row-wrap"><button class="btn btn-primary" type="submit">${t('save')}</button>
-            ${u.role === 'tutor' && u.tutor_status === 'approved' ? html`<a class="btn btn-outline" href="#/teacher/${u.id}">${t('view_public_profile')}</a>` : ''}</div>
-        </form>
-        ${u.role === 'student' ? html`<div class="notice notice-info"><span class="ico">🧑‍🏫</span>
-          <div class="grow stack" style="gap:8px"><div><div class="bold">${t('become_teacher_title')}</div>
-            <div class="small">${t('become_teacher_text')}</div></div>
-            <div><button class="btn btn-primary btn-sm" data-action="teacher-apply-open">${t('become_teacher')}</button></div></div></div>` : ''}
-        ${state.config.support_contact ? html`<div class="notice notice-info small"><span class="ico">💬</span><div>${t('support_text', { contact: state.config.support_contact })}</div></div>` : ''}
-        <div class="divider" style="margin:0"></div>
-        <button class="btn btn-danger-soft" data-action="logout">${icon('logout')} ${t('sign_out')}</button>
+            ${u.telegram_username ? html`<span class="badge">@${u.telegram_username.replace(/^@/, '')}</span>` : ''}
+          </div>
+        </section>
+
+        <section>
+          <h3 class="section-label">${t('account_section')}</h3>
+          <div class="card settings-list">
+            ${row('phone-open', 'phone', t('phone'), u.phone || t('not_set'))}
+            ${row('lang-open', 'globe', t('interface_language'), LANGS[u.lang] || '')}
+          </div>
+        </section>
+
+        ${u.role === 'tutor' ? html`<section>
+          <h3 class="section-label">${t('teacher_profile')}</h3>
+          <div class="card settings-list">
+            ${row('teacher-open', 'book', t('subjects_you_teach'), u.subjects || t('not_set'))}
+            ${u.tutor_status === 'approved' ? html`<a class="settings-row" href="#/teacher/${u.id}">
+              <span class="settings-ico">${icon('user')}</span><span class="grow bold">${t('view_public_profile')}</span>${icon('chev-right')}</a>` : ''}
+          </div>
+        </section>` : ''}
+
+        ${u.role === 'student' ? html`<section class="teach-card">
+          <div class="grow"><div class="bold" style="font-size:16px">${t('become_teacher_title')}</div>
+            <div class="small muted">${t('teach_card_text')}</div></div>
+          <button class="btn btn-primary" data-action="teacher-apply-open">${t('apply')}</button>
+        </section>` : ''}
+
+        ${contact && !supportHref ? html`<div class="notice notice-info small"><span class="ico">💬</span><div>${t('support_text', { contact })}</div></div>` : ''}
+        <div class="profile-actions ${supportHref ? '' : 'single'}">
+          ${supportHref ? html`<a class="btn btn-outline" href="${supportHref}" target="_blank" rel="noopener">${icon('message')} ${t('support')}</a>` : ''}
+          <button class="btn btn-danger-outline" data-action="logout">${icon('logout')} ${t('sign_out')}</button>
+        </div>
       </div>
     </div>`);
+}
+
+/** Radio grid of the preset avatars. `selected` = 1..AVATAR_COUNT or null. */
+export function avatarChoices(selected) {
+  return html`<fieldset class="avatar-grid"><legend class="sr-only">${t('choose_avatar')}</legend>
+    ${Array.from({ length: AVATAR_COUNT }, (_, i) => i + 1).map((n) => html`<label class="avatar-option" title="${t(`avatar_${n}`)}">
+      <input type="radio" name="avatar" value="${n}" ${n === selected ? 'checked' : ''} data-change="avatar-preview" aria-label="${t(`avatar_${n}`)}">
+      <img src="${avatarUrl(n)}" alt="" loading="lazy"></label>`)}
+  </fieldset>`;
+}
+
+on('avatar-preview', (input) => {
+  const preview = input.closest('form, .sheet')?.querySelector('[data-avatar-preview]');
+  if (preview) mount(preview, html`<img src="${avatarUrl(input.value)}" alt="">`);
+});
+
+let profileSheet = null;
+function fieldSheet(title, body) {
+  profileSheet = openSheet({
+    title,
+    body: html`<form class="stack" data-submit="profile-field">${body}
+      <div class="sheet-actions"><button type="button" class="btn btn-outline" data-close>${t('cancel')}</button>
+        <button class="btn btn-primary" type="submit">${t('save')}</button></div></form>`,
+  });
+  profileSheet.el.querySelector('input:not([type=radio]), textarea')?.focus();
+}
+
+on('avatar-open', () => {
+  const u = state.user;
+  fieldSheet(t('choose_avatar'), html`
+    <div class="row"><span class="avatar avatar-lg" data-avatar-preview>${u.photo_url ? html`<img src="${u.photo_url}" alt="" referrerpolicy="no-referrer">` : icon('user')}</span>
+      <p class="small muted grow">${t('choose_avatar_text')}</p></div>
+    ${avatarChoices(u.avatar)}`);
+});
+on('name-open', () => fieldSheet(t('your_name'), html`
+  <label class="field"><span>${t('full_name')}</span>
+    <input class="input" name="full_name" required minlength="2" maxlength="120" autocomplete="name" value="${state.user.full_name}"></label>
+  <div class="notice notice-info small"><span class="ico">ℹ️</span><div>${t('name_hint')}</div></div>`));
+on('phone-open', () => fieldSheet(t('phone'), html`
+  <label class="field"><span>${t('phone')} <span class="faint">(${t('optional')})</span></span>
+    <input class="input" name="phone" type="tel" maxlength="32" autocomplete="tel" placeholder="+998 90 123 45 67" value="${state.user.phone}"></label>`));
+on('teacher-open', () => fieldSheet(t('teacher_profile'), html`
+  <label class="field"><span>${t('subjects_you_teach')}</span><input class="input" name="subjects" maxlength="255" value="${state.user.subjects}"></label>
+  <label class="field"><span>${t('about_you')}</span><textarea class="textarea" name="bio" maxlength="1500">${state.user.bio}</textarea></label>`));
+on('lang-open', () => {
+  profileSheet = openSheet({
+    title: t('interface_language'),
+    body: html`<div class="card settings-list">${Object.entries(LANGS).map(([code, name]) => html`
+      <button type="button" class="settings-row" data-action="lang-pick" data-lang="${code}">
+        <span class="grow bold">${name}</span>${state.user.lang === code ? icon('check') : ''}</button>`)}</div>`,
+  });
+});
+on('lang-pick', (el) => saveProfile({ lang: el.dataset.lang }));
+on('profile-field', async (form) => {
+  const data = formData(form);
+  if (data.avatar) data.avatar = Number(data.avatar);
+  await busy(form.querySelector('[type=submit]'), () => saveProfile(data));
+});
+
+async function saveProfile(body) {
+  try {
+    const user = await api('/api/auth/me', { method: 'PATCH', body });
+    if (body.lang) {
+      storage.set('tolk_lang', user.lang);
+      setLang(user.lang);
+    }
+    setUser(user);
+    profileSheet?.close();
+    toast(t('saved'), 'success');
+    go('/profile');
+  } catch (err) { toastError(err); }
 }
 
 // ---------- a student applies to teach as well (keeps their classes) ----------
@@ -221,20 +327,6 @@ on('teacher-apply', async (form) => {
       applySheet?.close();
       toast(t('tutor_application_sent'), 'success');
       go('/teach');
-    } catch (err) { toastError(err); }
-  });
-});
-
-on('profile-save', async (form) => {
-  const data = formData(form);
-  await busy(form.querySelector('[type=submit]'), async () => {
-    try {
-      const user = await api('/api/auth/me', { method: 'PATCH', body: data });
-      storage.set('tolk_lang', user.lang);
-      setLang(user.lang);
-      setUser(user);
-      toast(t('saved'), 'success');
-      go('/profile');
     } catch (err) { toastError(err); }
   });
 });

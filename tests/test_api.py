@@ -124,6 +124,31 @@ def test_demo_login_only_for_demo_users(client):
     assert client.post("/api/auth/demo-login", json={"user_id": real.user["id"]}).status_code == 404
 
 
+def test_preset_avatar_at_sign_up_and_in_profile(client):
+    admin = make_admin(client)
+    student = Api(client, 3100, "Avatar Student")
+    res = student.post("/api/auth/onboarding", data={"role": "student", "full_name": "Avatar Student", "avatar": "7"})
+    assert res.status_code == 200
+    me = res.json()
+    assert me["avatar"] == 7 and me["photo_url"] == "/static/img/avatars/avatar-07.webp"
+    assert client.get(me["photo_url"]).status_code == 200  # the picture ships with the app
+
+    me = student.patch("/api/auth/me", json={"avatar": 10, "full_name": "New Name"}).json()
+    assert me["avatar"] == 10 and me["full_name"] == "New Name" and me["photo_url"].endswith("avatar-10.webp")
+    for bad in (0, 11, -1):
+        res = student.patch("/api/auth/me", json={"avatar": bad})
+        assert res.status_code == 422 and res.json()["code"] == "validation_error"
+    assert student.get("/api/auth/me").json()["avatar"] == 10  # unchanged by the rejected requests
+    # other people see the chosen avatar too (teacher's class list, admin lists, catalog teacher cards)
+    tutor = make_tutor(client, admin)
+    tutor.patch("/api/auth/me", json={"avatar": 3})
+    group_id = make_group(admin, tutor.user["id"])
+    assert client.get(f"/api/catalog/groups/{group_id}").json()["tutor"]["photo_url"].endswith("avatar-03.webp")
+    # not picking one at sign-up keeps the Telegram photo / initials
+    plain = make_student(client, tg_id=3101)
+    assert plain.get("/api/auth/me").json()["avatar"] is None
+
+
 def test_language_preference_and_translated_errors(client):
     student = make_student(client)
     assert student.patch("/api/auth/me", json={"lang": "ru"}).json()["lang"] == "ru"

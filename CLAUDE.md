@@ -19,7 +19,7 @@ Roles: `student`, `tutor` (shown as "teacher" in the UI), `admin`. Production: A
 
 ```bash
 python run.py                         # migrate + (demo seed if DEMO_MODE) + uvicorn --reload on :8000 (PORT=... to change)
-python -m pytest                      # tests/ only (pytest.ini; signed initData, temp SQLite, cache off or FakeRedis; ~38 tests)
+python -m pytest                      # tests/ only (pytest.ini; signed initData, temp SQLite, cache off or FakeRedis; ~39 tests)
 python -m app.test_redis              # Redis connection test: run AS A MODULE from the project folder, exit 0 = OK
 python -m app.seed [--reset]          # demo data; --reset drops all tables (refused in production)
 alembic revision --autogenerate -m "msg"   # after changing app/models.py, then review the file
@@ -95,7 +95,7 @@ app/
                  components.js (class cards, reviews, lesson rows, certificatesField/certificatesError/documentList)
 alembic/versions/   0001_initial_schema, 0002_tutor_documents, 0003_course_code (data migration: backfills codes),
                     0004_group_poster, 0005_user_activity (data migration: backfills activity from sign-ups,
-                    sessions and payments)
+                    sessions and payments), 0006_user_avatar
 tests/              conftest.py (env, signed initData helper, Api client wrapper), test_api.py
 telegram_bot.py     long-polling bot: /start → welcome + Mini App button, sets menu button. Separate process.
 docker-compose.yml  alternative Docker deployment (caddy + web + bot + db) — NOT what production uses
@@ -158,6 +158,11 @@ docker-compose.yml  alternative Docker deployment (caddy + web + bot + db) — N
   platform totals; recent payments table. From 960 px the admin tabs are a sidebar (`.admin-shell` in app.css).
 - **Admins**: users in `ADMIN_TELEGRAM_IDS` are promoted at sign-in AND on their next authenticated request
   (`auth.get_current_user_optional`), so editing the env var + restarting is enough.
+- **Avatars**: no photo uploads. Users pick one of 10 preset pictures (`app/static/img/avatars/avatar-01..10.webp`,
+  `AVATAR_COUNT` in models.py and core.js) at sign-up (one preselected at random) or from the Profile page sheet;
+  stored as `User.avatar` (1..10, validated in `OnboardingIn` / `ProfileUpdateIn`). `services.user_photo()` decides what
+  every serializer sends as `photo_url`: the preset if chosen, else the Telegram photo (else initials in the UI).
+  Profile page = avatar + name card, then rows that each open a sheet and PATCH one thing (`saveProfile` in account.js).
 - **Blocking** a user deletes their sessions; blocked users get 403 `account_blocked`.
 - **Rate limits** (`app/ratelimit.py`, Redis; off without Redis): sign-ins (Telegram, widget, demo) 30 / 10 min
   per IP; per user per hour: receipt uploads 10, onboarding 10, teacher documents 20, homework 60. Failed attempts

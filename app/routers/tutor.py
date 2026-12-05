@@ -13,7 +13,7 @@ from app.notify import notify
 from app.schemas import LessonCompleteIn, LessonCreateIn, LessonUpdateIn, StrikeIn
 from app.services import (
     MAX_STRIKES, add_tutor_documents, admin_recipients, aware, document_dict, enrolled_counts, group_card, group_recipients, iso, lesson_dict, lesson_end, review_dict,
-    tutor_ratings,
+    tutor_ratings, user_photo,
 )
 
 router = APIRouter(prefix="/api/tutor", tags=["tutor"])
@@ -152,7 +152,7 @@ def group_students(group_id: int, tutor: User = Depends(require_approved_tutor),
             "id": e.student.id,
             "full_name": e.student.full_name,
             "telegram_username": e.student.telegram_username,
-            "photo_url": e.student.photo_url,
+            "photo_url": user_photo(e.student),
             "strikes": e.strikes,
             "access_revoked": e.strikes >= MAX_STRIKES,
             "latest_homework": {"link": hw.link, "comment": hw.comment, "submitted_at": iso(hw.submitted_at)} if hw else None,

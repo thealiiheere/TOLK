@@ -336,6 +336,10 @@ function hue(str) {
   return h;
 }
 
+/** Preset avatars the user can pick (app/static/img/avatars, same count as AVATAR_COUNT in app/models.py). */
+export const AVATAR_COUNT = 10;
+export const avatarUrl = (n) => `/static/img/avatars/avatar-${String(n).padStart(2, '0')}.webp`;
+
 export function avatar(user, size = '') {
   if (!user) return '';
   const initials = (user.full_name || '?').split(/\s+/).slice(0, 2).map((p) => p[0]).join('').toUpperCase();
@@ -446,6 +450,8 @@ const ICONS = {
   star: '<path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z"/>',
   maximize: '<path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/>',
   minimize: '<path d="M8 3v3a2 2 0 0 1-2 2H3M21 8h-3a2 2 0 0 1-2-2V3M3 16h3a2 2 0 0 1 2 2v3M16 21v-3a2 2 0 0 1 2-2h3"/>',
+  phone: '<rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/>',
+  message: '<path d="M4 5h16v11H9l-5 4z"/>',
   external: '<path d="M14 4h6v6"/><path d="M20 4 10 14"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
 };
 export function icon(name) {

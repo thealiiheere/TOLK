@@ -139,6 +139,11 @@ def document_dict(d: TutorDocument) -> dict:
 
 # ---------- serializers ----------
 
+def user_photo(u: User) -> str | None:
+    """The picture shown for a user: their chosen preset avatar, else their Telegram photo (else initials in the UI)."""
+    return f"/static/img/avatars/avatar-{u.avatar:02d}.webp" if u.avatar else u.photo_url
+
+
 def user_me(u: User) -> dict:
     return {
         "id": u.id,
@@ -148,7 +153,8 @@ def user_me(u: User) -> dict:
         "onboarded": u.onboarded,
         "phone": u.phone or "",
         "telegram_username": u.telegram_username,
-        "photo_url": u.photo_url,
+        "photo_url": user_photo(u),
+        "avatar": u.avatar,
         "bio": u.bio or "",
         "subjects": u.tutor_subjects or "",
         "tutor_status": u.tutor_status,
@@ -160,7 +166,7 @@ def user_me(u: User) -> dict:
 def user_brief(u: User | None) -> dict | None:
     if u is None:
         return None
-    return {"id": u.id, "full_name": u.full_name, "photo_url": u.photo_url, "telegram_username": u.telegram_username}
+    return {"id": u.id, "full_name": u.full_name, "photo_url": user_photo(u), "telegram_username": u.telegram_username}
 
 
 def tutor_card(u: User | None, rating: tuple[float, int] | None) -> dict | None:
@@ -170,7 +176,7 @@ def tutor_card(u: User | None, rating: tuple[float, int] | None) -> dict | None:
     return {
         "id": u.id,
         "full_name": u.full_name,
-        "photo_url": u.photo_url,
+        "photo_url": user_photo(u),
         "telegram_username": u.telegram_username,
         "bio": u.bio or "",
         "subjects": u.tutor_subjects or "",

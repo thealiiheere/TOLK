@@ -7,6 +7,7 @@ from urllib.parse import urlsplit
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.config import settings
+from app.models import AVATAR_COUNT
 
 Lang = Literal["uz", "ru", "en"]
 
@@ -61,6 +62,7 @@ class OnboardingIn(BaseModel):
     phone: str = Field(default="", max_length=32)
     bio: str = Field(default="", max_length=1500)
     subjects: str = Field(default="", max_length=255)
+    avatar: int | None = Field(default=None, ge=1, le=AVATAR_COUNT)
 
     @field_validator("full_name", "phone", "bio", "subjects")
     @classmethod
@@ -74,6 +76,7 @@ class ProfileUpdateIn(BaseModel):
     lang: Lang | None = None
     bio: str | None = Field(default=None, max_length=1500)
     subjects: str | None = Field(default=None, max_length=255)
+    avatar: int | None = Field(default=None, ge=1, le=AVATAR_COUNT)
 
 
 # ---------- admin ----------

@@ -88,6 +88,7 @@ async def onboarding(
     phone: str = Form(""),
     bio: str = Form(""),
     subjects: str = Form(""),
+    avatar: int | None = Form(None),
     certificates: list[UploadFile] = File(default=[]),
     user: User = Depends(get_current_user),
     db: DbSession = Depends(get_db),
@@ -99,7 +100,7 @@ async def onboarding(
     ratelimit.check("onboarding", user.id)
     # (A Form() model can't be combined with File() params in FastAPI, so the model is built here.)
     try:
-        body = OnboardingIn(role=role, full_name=full_name, phone=phone, bio=bio, subjects=subjects)
+        body = OnboardingIn(role=role, full_name=full_name, phone=phone, bio=bio, subjects=subjects, avatar=avatar)
     except ValidationError as exc:
         raise RequestValidationError(exc.errors()) from None
     if user.onboarded:
@@ -110,6 +111,8 @@ async def onboarding(
         docs = await add_tutor_documents(db, user, certificates)  # validates before anything is saved
     user.full_name = body.full_name
     user.phone = body.phone or None
+    if body.avatar:
+        user.avatar = body.avatar
     user.role = body.role
     user.onboarded = True
     if body.role == "tutor":
@@ -158,6 +161,8 @@ def update_profile(body: ProfileUpdateIn, user: User = Depends(get_current_user)
         user.phone = data["phone"].strip() or None
     if data.get("lang"):
         user.lang = data["lang"]
+    if data.get("avatar"):
+        user.avatar = data["avatar"]
     if user.role == "tutor":
         if data.get("bio") is not None:
             user.bio = data["bio"].strip()
