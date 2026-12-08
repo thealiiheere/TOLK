@@ -86,7 +86,7 @@ app/
                  file_link_expired), inline, no-store, CSP frame-ancestors 'none' only (lets the browser's PDF viewer run)
   static/
     index.html   shell only (appbar, #view, tabbar, #toasts)
-    css/app.css  "Bright" design: tokens on :root, dark theme via [data-theme=dark] (synced with Telegram colorScheme)
+    css/app.css  "Slate" design: tokens on :root, dark theme via [data-theme=dark] (synced with Telegram colorScheme)
     js/core.js   state, html`` templating (auto-escapes), api(), router, on() event delegation, sheets, toasts,
                  formatting (price/date/fmtCompact; Uzbek dates spelled out where Intl lacks uz data), avatar/stars/subjectInfo/subjectIcon/coverInner/codeBadge, icons, session helpers
     js/i18n.js   UI dictionary: key → [uz, ru, en]; t(key, {params}); language names for class subjects
@@ -209,11 +209,13 @@ docker-compose.yml  alternative Docker deployment (caddy + web + bot + db) — N
 - ORM collections stay loaded after commit (`expire_on_commit=False`): append to relationships
   (`tutor.documents.append(doc)`) instead of `db.add(child)` when the parent's list is returned afterwards.
 - Pages render into `#view` via `mount(view, html`...`)`; async page handlers receive `alive()` and must check it after awaits.
-- **Design "Bright"** (chosen by the client): cream `--bg`, royal-blue `--primary`, TOLK-orange `--accent` (always with
-  dark `--accent-ink` text), 2px `--line` outlines + hard offset shadows (`--shadow-sm/--shadow/--shadow-lg`), radii
-  `--radius-sm/--radius/--radius-lg`, Nunito 600 body / 800–900 headings. Covers are solid `.tone-0…5` colors picked by
-  `subjectInfo().tone`; code tile = white tilted sticker. Segmented controls/tabs render as pills. Reuse the tokens; never
-  hard-code colors except on covers (which are bright in both themes). Nunito comes from Google Fonts — CSP allows
+- **Design "Slate"** (chosen by the client, Dec 2026; replaced the cream/orange "Bright" look): light grey `--bg`,
+  white `--surface` cards, royal-blue `--primary`, light sky-blue `--accent` for highlights (streak, attended days; always
+  with dark `--accent-ink` text), thin 1px `--line` borders, **flat: no shadows** (`--shadow*` = none, `--hard` =
+  transparent), radii `--radius-sm/--radius/--radius-lg`, Nunito 600 body / 800–900 headings. Covers are solid
+  `.tone-0…5` colors from the blue/grey family picked by `subjectInfo().tone`; code tile = white sticker. Segmented
+  controls/tabs render as grey pills (`--surface-3`), the active one in `--primary`. Reuse the tokens; never hard-code
+  colors except on covers (which look the same in both themes). Nunito comes from Google Fonts — CSP allows
   only `fonts.googleapis.com` (style) and `fonts.gstatic.com` (font) for that.
 - Flags emoji don't render on Windows → language classes use a code tile (`subjectIcon`), not flags.
 - Mobile first (Telegram is ~360 px wide): never put a shrinking text next to buttons in one row. The catalog

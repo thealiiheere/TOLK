@@ -11,8 +11,8 @@ const JOIN_EARLY_MIN = 15; // the join button turns green this many minutes befo
 
 // Filled flame for the streak (trusted, static markup).
 const FLAME = raw(`<svg class="flame" viewBox="0 0 24 24" aria-hidden="true">
-  <path d="M12 2c1 4 6 6.5 6 12a6 6 0 0 1-12 0c0-3 1.5-5 3-6.5.3 2 1.3 3.2 2.5 3.7C11 8.5 10.5 5 12 2z" fill="#ff7a33" stroke="#1a1206" stroke-width="1.6" stroke-linejoin="round"/>
-  <path d="M12 21a3 3 0 0 1-3-3c0-1.8 1.4-2.8 2.2-4 .6 1.4 3.8 2 3.8 4a3 3 0 0 1-3 3z" fill="#ffd23f"/></svg>`);
+  <path d="M12 2c1 4 6 6.5 6 12a6 6 0 0 1-12 0c0-3 1.5-5 3-6.5.3 2 1.3 3.2 2.5 3.7C11 8.5 10.5 5 12 2z" fill="#38bdf8" stroke="#0c4a6e" stroke-width="1.6" stroke-linejoin="round"/>
+  <path d="M12 21a3 3 0 0 1-3-3c0-1.8 1.4-2.8 2.2-4 .6 1.4 3.8 2 3.8 4a3 3 0 0 1-3 3z" fill="#e0f2fe"/></svg>`);
 
 // Calendar state for the page that is open: month shown, selected day, lessons of the month grid.
 let cal = null;
