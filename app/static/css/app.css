@@ -41,31 +41,32 @@
 }
 
 :root[data-theme="dark"] {
-  --bg: #0b1220;
-  --surface: #111a2b;
-  --surface-2: #172235;
-  --surface-3: #1f2c42;
-  --text: #e6edf7;
-  --muted: #a7b4c7;
-  --faint: #7d8ba1;
-  --border: #1f2c42;
-  --line: #2b3a52;
+  /* "Black and burnt orange": near-black neutral greys, burnt orange for actions, selection and progress */
+  --bg: #0a0a0a;
+  --surface: #141414;
+  --surface-2: #1c1c1c;
+  --surface-3: #262626;
+  --text: #f5f5f5;
+  --muted: #a8a8a8;
+  --faint: #7a7a7a;
+  --border: #222222;
+  --line: #2e2e2e;
   --hard: transparent;
-  --primary: #6b9cff;
-  --primary-hover: #8fb3ff;
-  --primary-soft: #1a2a4d;
-  --primary-ink: #0b1220;
-  --accent: #38bdf8;
-  --accent-ink: #04263a;
-  --accent-soft: #0f2f45;
+  --primary: #ea580c;
+  --primary-hover: #f97316;
+  --primary-soft: #2b1a10;
+  --primary-ink: #ffffff;
+  --accent: #fb923c;
+  --accent-ink: #1f0e02;
+  --accent-soft: #2b1a10;
   --success: #5be0a9;
   --success-soft: #12352a;
   --danger: #ff8a80;
   --danger-soft: #3d1a17;
   --warning: #ffcb5c;
   --warning-soft: #3a2d10;
-  --star: #ffc23d;
-  --chart-bar: #3d5a9e;
+  --star: #ffb020;
+  --chart-bar: #7c3410;
   color-scheme: dark;
 }
 
@@ -454,14 +455,14 @@ body.no-tabbar main#view { padding-bottom: 40px; }
 .tone-3 { --tone: #475569; --tone-ink: #334155; }
 .tone-4 { --tone: #0d9488; --tone-ink: #0f766e; }
 .tone-5 { --tone: #7c3aed; --tone-ink: #6d28d9; }
-:root[data-theme="dark"] .cover { background: color-mix(in srgb, var(--tone, var(--primary)) 22%, var(--surface)); }
+:root[data-theme="dark"] .cover { background: color-mix(in srgb, var(--tone, var(--primary)) 9%, var(--surface-2)); }
 .code-mark, .emoji-mark { flex: none; display: inline-grid; place-items: center; font-weight: 700; letter-spacing: .02em; line-height: 1; }
 .code-mark { width: 40px; height: 40px; border-radius: 10px; font-size: 13px; background: var(--primary-soft); color: var(--primary); }
 .emoji-mark { width: 40px; height: 40px; font-size: 22px; }
 .code-mark.lg, .emoji-mark.lg { width: 52px; height: 52px; font-size: 16px; border-radius: 12px; }
 .code-mark.xl, .emoji-mark.xl { width: 64px; height: 64px; font-size: 19px; border-radius: 14px; }
 .cover .code-mark { background: var(--surface); color: var(--tone-ink, var(--primary)); border: 1px solid color-mix(in srgb, var(--tone, var(--primary)) 25%, var(--surface)); }
-:root[data-theme="dark"] .cover .code-mark { color: color-mix(in srgb, var(--tone, var(--primary)) 55%, #fff); }
+:root[data-theme="dark"] .cover .code-mark { color: var(--text); border-color: var(--line); background: var(--surface); }
 .cover > :not(.poster) { position: relative; z-index: 1; }
 .cover.has-poster { background: var(--surface-2); }
 .cover .poster { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }

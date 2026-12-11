@@ -224,7 +224,8 @@ docker-compose.yml  alternative Docker deployment (caddy + web + bot + db) — N
   light tint of `.tone-0…5` (`--tone`, picked by `subjectInfo().tone`) with a white letter tile; never a solid block.
   Badges are neutral grey; colour only for state (last seat, full, payment status). Chips = white + border, selected =
   `--primary-soft` + primary border; segmented controls = grey track with a white selected tile; `.btn-accent` looks
-  like `.btn-primary`. Reuse the tokens; never hard-code colors except the tones. Manrope comes from Google Fonts —
+  like `.btn-primary`. **Dark theme = "black and burnt orange"**: near-black neutral greys (`--bg` #0a0a0a), and
+  `--primary` / `--accent` turn burnt orange (#ea580c / #fb923c); dark covers are almost neutral. Reuse the tokens; never hard-code colors except the tones. Manrope comes from Google Fonts —
   CSP allows only `fonts.googleapis.com` (style) and `fonts.gstatic.com` (font) for that.
 - Flags emoji don't render on Windows → language classes use a code tile (`subjectIcon`), not flags.
 - Mobile first (Telegram is ~360 px wide): never put a shrinking text next to buttons in one row. The catalog
