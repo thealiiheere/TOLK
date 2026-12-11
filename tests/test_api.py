@@ -69,6 +69,23 @@ def test_health_and_config(client):
     assert cfg["demo_mode"] is True and "meet.google.com" in cfg["meeting_hosts"]
 
 
+def test_index_points_at_versioned_assets(client):
+    from app.main import asset_version
+
+    page = client.get("/")
+    assert page.headers["cache-control"] == "no-cache"
+    ver = asset_version()
+    assert f'"/static/v/{ver}/js/app.js"' in page.text and f'"/static/v/{ver}/css/app.css"' in page.text
+    js = client.get(f"/static/v/{ver}/js/core.js")  # relative imports resolve under the same prefix
+    assert js.status_code == 200 and "immutable" in js.headers["cache-control"]
+    assert "javascript" in js.headers["content-type"]
+    old = client.get("/static/v/0ld/js/core.js")  # a page from before a deploy: served, but never pinned
+    assert old.status_code == 200 and old.headers["cache-control"] == "no-cache"
+    assert client.get(f"/static/v/{ver}/../main.py").status_code == 404
+    assert client.get(f"/static/v/{ver}/%2e%2e/main.py").status_code == 404
+    assert client.get("/static/css/app.css").headers["cache-control"] == "no-cache"  # plain URLs still work
+
+
 def test_telegram_login_rejects_tampered_data(client):
     from tests.conftest import init_data
 

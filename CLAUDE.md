@@ -271,7 +271,12 @@ docker-compose.yml  alternative Docker deployment (caddy + web + bot + db) — N
 ## Gotchas
 
 - Only one process may long-poll a bot token: stop any local `telegram_bot.py` when the server bot runs.
-- `/static` is served with `Cache-Control: no-cache` (ETag revalidation) so deploys show up immediately.
+- Cloudflare turns our `no-cache` into a 4-hour browser cache, so code files go through versioned URLs: `/` (never
+  cached) rewrites index.html's `"/static/` to `/static/v/<asset_version()>/` (main.py: sha1 of the .js/.css/.html/.svg
+  files, computed once in production, per request in dev). Relative ES module imports inherit the prefix, so keep
+  imports relative and reference code files from index.html as `"/static/…"`. The current version is served
+  `immutable`; any other version gets today's file with `no-cache`. Plain `/static/...` still works (no-cache).
+  Restart the dev server after editing main.py (the preview's reloader may not notice).
 - Desktop Telegram (tdesktop / macos / web*) gets `requestFullscreen()` at launch (`setupDesktopFullscreen` in app.js,
   Bot API 8.0+; phones untouched) plus a toggle button. In full screen Telegram overlays its buttons: layout uses
   `--safe-top` (= Telegram's `--tg-safe-area-inset-top` + `--tg-content-safe-area-inset-top`) on the app bar and

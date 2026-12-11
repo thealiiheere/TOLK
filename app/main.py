@@ -1,3 +1,4 @@
+import hashlib
 import logging
 from pathlib import Path
 
@@ -5,7 +6,7 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 from starlette.exceptions import HTTPException as StarletteHTTPException
@@ -69,8 +70,11 @@ async def security_headers(request: Request, call_next):
     if settings.is_production:
         response.headers.setdefault("Strict-Transport-Security", "max-age=31536000")
     path = request.url.path
-    if path == "/" or path.startswith("/static/"):
-        # Always revalidate (cheap 304s via ETag) so a deploy is picked up immediately, even by ES module imports.
+    if path.startswith("/static/v/") and response.status_code == 200:
+        # Versioned asset URL (see asset_version): its content never changes, so browsers and Cloudflare may keep it.
+        response.headers["Cache-Control"] = response.headers.get("Cache-Control") or "no-cache"
+    elif path == "/" or path.startswith("/static/"):
+        # Always revalidate (cheap 304s via ETag) so a deploy is picked up immediately.
         response.headers["Cache-Control"] = "no-cache"
     elif path.startswith("/api/"):
         response.headers.setdefault("Cache-Control", "no-store")
@@ -150,9 +154,42 @@ def health():
     return {"status": "ok", "version": APP_VERSION, "cache": cache.status()}
 
 
+# ---------- static assets with a content version in the URL ----------
+# Cloudflare rewrites our "no-cache" into a 4-hour browser cache, so a deploy could stay invisible for hours.
+# index.html (never cached) therefore points at /static/v/<hash of the code files>/…; relative ES module imports
+# inherit that prefix, so every deploy changes every code URL and those URLs can be cached for good.
+_CODE_SUFFIXES = {".js", ".css", ".html", ".svg"}
+_asset_version_cache: str | None = None
+
+
+def asset_version() -> str:
+    global _asset_version_cache
+    if _asset_version_cache and settings.is_production:  # dev: recomputed so edits show without a restart
+        return _asset_version_cache
+    h = hashlib.sha1()
+    for p in sorted(STATIC_DIR.rglob("*")):
+        if p.is_file() and p.suffix in _CODE_SUFFIXES:
+            h.update(p.relative_to(STATIC_DIR).as_posix().encode())
+            h.update(p.read_bytes())
+    _asset_version_cache = h.hexdigest()[:12]
+    return _asset_version_cache
+
+
+@app.get("/static/v/{version}/{path:path}", include_in_schema=False)
+def versioned_static(version: str, path: str):
+    file = (STATIC_DIR / path).resolve()
+    if not file.is_relative_to(STATIC_DIR) or not file.is_file():
+        raise StarletteHTTPException(404)
+    # Only the current version is immutable; a page from before a deploy asking for its old version gets today's
+    # file uncached, so the old URL never gets pinned to content it didn't have.
+    current = version == asset_version()
+    return FileResponse(file, headers={"Cache-Control": "public, max-age=31536000, immutable" if current else "no-cache"})
+
+
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
 
 @app.get("/", include_in_schema=False)
 def index():
-    return FileResponse(STATIC_DIR / "index.html")
+    page = (STATIC_DIR / "index.html").read_text(encoding="utf-8")
+    return HTMLResponse(page.replace('"/static/', f'"/static/v/{asset_version()}/'))
