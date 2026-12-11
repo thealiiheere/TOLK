@@ -40,7 +40,7 @@ export async function render(view, _params, _query, alive) {
       <div class="page-head">
         <div><h1>${t('teaching')}</h1><p>${t('teaching_subtitle')}</p></div>
         <div class="card card-pad row" style="padding:12px 16px">
-          <span style="font-size:26px;font-weight:800">${d.ratings_count ? d.rating.toFixed(1) : '—'}</span>
+          <span style="font-size:26px;font-weight:700">${d.ratings_count ? d.rating.toFixed(1) : '—'}</span>
           <div>${stars(d.rating || 0)}<div class="tiny muted">${t('ratings_count', { n: d.ratings_count })}</div></div>
         </div>
       </div>

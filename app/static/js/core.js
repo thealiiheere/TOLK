@@ -352,33 +352,26 @@ export function stars(value) {
 }
 
 export function ratingBadge(tutor) {
-  if (!tutor || !tutor.ratings_count) return html`<span class="badge badge-accent">${t('new_teacher')}</span>`;
+  if (!tutor || !tutor.ratings_count) return html`<span class="new">${t('new_teacher')}</span>`;
   return html`<span class="rating">${stars(tutor.rating)} ${tutor.rating.toFixed(1)} <span class="n">(${tutor.ratings_count})</span></span>`;
 }
 
-const OTHER_EMOJI = [
-  [/math|матем|matem|algebra|geometr/i, '📐'], [/program|python|java|code|it\b|dastur|програм/i, '💻'],
-  [/physic|физик|fizik/i, '⚛️'], [/chem|хим|kimyo/i, '🧪'], [/bio/i, '🧬'], [/hist|истор|tarix/i, '🏛️'],
-  [/music|музык|musiqa/i, '🎵'], [/art|draw|рис|rasm/i, '🎨'], [/econ|эконом|iqtisod|business|бизнес/i, '📈'],
-  [/design|дизайн/i, '✏️'],
-];
 export function subjectInfo(group) {
   if (group.category === 'language') {
     // Language code instead of a flag emoji: flags don't render on Windows (incl. Telegram Desktop).
     const h = hue(group.subject);
     return { label: subjectName(group.subject), code: group.subject.toUpperCase(), hue: h, tone: h % 6 };
   }
-  const found = OTHER_EMOJI.find(([re]) => re.test(group.subject));
+  // Other subjects get a letter tile too (no emoji): the course-code prefix ("PRO-101" -> PRO), else the subject's first letters.
   const h = hue(group.subject.toLowerCase());
-  // tone = one of the bright cover colors (.tone-0 … .tone-5 in app.css)
-  return { label: group.subject, emoji: found ? found[1] : '📘', hue: h, tone: h % 6 };
+  const prefix = String(group.code || '').split('-')[0];
+  const letters = (prefix || group.subject.replace(/[^\p{L}]/gu, '')).slice(0, 3).toUpperCase() || '·';
+  return { label: group.subject, code: letters, hue: h, tone: h % 6 };
 }
 
-/** Icon for a class: a language-code tile for languages, an emoji for other subjects. */
+/** Icon for a class: a letter tile (language code or course-code prefix). */
 export function subjectIcon(info, size = 'md') {
-  return info.code
-    ? html`<span class="code-mark ${size}">${info.code}</span>`
-    : html`<span class="emoji-mark ${size}">${info.emoji}</span>`;
+  return html`<span class="code-mark ${size}">${info.code}</span>`;
 }
 
 /** Cover band of a class: the admin's poster image if set, otherwise the subject color + icon. */

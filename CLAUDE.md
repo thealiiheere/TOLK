@@ -90,7 +90,8 @@ app/
     js/core.js   state, html`` templating (auto-escapes), api(), router, on() event delegation, sheets, toasts,
                  formatting (price/date/fmtCompact; Uzbek dates spelled out where Intl lacks uz data), avatar/stars/subjectInfo/subjectIcon/coverInner/codeBadge, icons, session helpers
     js/i18n.js   UI dictionary: key → [uz, ru, en]; t(key, {params}); language names for class subjects
-    js/app.js    boot (Telegram init, theme, session restore), routes table, top bar + bottom tab bar
+    js/app.js    boot (Telegram init, theme, session restore), routes table; shell = top bar + bottom tab bar on
+                 phones, one left sidebar from 960 px (renderSidenav: pages, admin sections, language, user -> Profile)
     js/pages/    explore.js (catalog+filters), class.js (class page, teacher page, enroll sheet),
                  account.js (login, onboarding, profile), student.js, tutor.js, admin.js,
                  components.js (class cards, reviews, lesson rows, certificatesField/certificatesError/documentList)
@@ -106,6 +107,8 @@ docker-compose.yml  alternative Docker deployment (caddy + web + bot + db) — N
 
 - **Catalog visibility**: group `is_published` AND has a tutor with `tutor_status="approved"` and not blocked
   (`catalog._public_groups`).
+- **Catalog page**: guests get a one-line headline + 3-step "how it works" row; signed-in users just "Classes" +
+  search. Class card = subject · level · code, title, teacher + rating, schedule, group size, price + seats left.
 - **Catalog search** (`q`): case-insensitive substring over course code, title, subject, description, teacher name.
   Filters: category, subjects (comma list), price_min/max, min_rating (tutor average), has_seats; sort
   rating / price_asc / price_desc / newest.
@@ -114,7 +117,8 @@ docker-compose.yml  alternative Docker deployment (caddy + web + bot + db) — N
 - **Schedule** (`Group.schedule`) is free text typed by the admin. The UI never prints it raw: `scheduleParts` /
   `fmtSchedule` (core.js) pull out the time and redraw day names in the viewer's language via `translateDays`
   (i18n.js: uz/ru/en spellings incl. Uzbek Cyrillic, ranges "Mon-Fri", phrases every day / weekdays / weekends /
-  on request). Text with any other word is shown as typed. Class cards show the time large with the days under it.
+  on request); joining words and the time preposition (va, и, в, at, soat …, `DAY_CONNECTORS`) are dropped. Text with
+  any other word is shown as typed. Class cards show it as one clock-icon line ("Mon · Fri, 21:00").
 - **Course code** (`Group.code`, NOT NULL, unique index): uppercase `[A-Z0-9][A-Z0-9-]{1,19}` (`invalid_course_code`).
   Admin may type one (stored uppercased) or leave it empty → `generate_course_code` gives `PREFIX-101`, `-102`, …
   (prefix = language code, or first 3 Latin letters of the subject, else `CRS`). On edit, empty = keep current code.
@@ -123,7 +127,8 @@ docker-compose.yml  alternative Docker deployment (caddy + web + bot + db) — N
   `POST /api/admin/groups/{id}/poster` AFTER the JSON create/update succeeds; "remove poster" → DELETE). The server
   re-encodes to WEBP (never serves uploaded bytes), names are random per upload → `Cache-Control: immutable`.
   Replacing/removing a poster or deleting the class deletes the old file. `group_card.poster_url` drives the covers
-  (`coverInner`): picture + dark bottom gradient if set, otherwise subject color + icon.
+  (`coverInner`): the picture if set, otherwise a light tint of the subject tone + a letter tile (language code, or the
+  course-code prefix for other subjects, e.g. PRO / MAT).
 - **Enrollment**: student uploads receipt → `Payment(pending, group_id)`. Admin approve → `Enrollment` created
   (capacity checked; `group_full` if no seat). One pending payment per student+group.
 - **Lessons**: tutor creates with `starts_at` (UTC, ≥ now-1h, ≤ +180d), `duration_min`, required `meet_link`
@@ -156,17 +161,19 @@ docker-compose.yml  alternative Docker deployment (caddy + web + bot + db) — N
   new users = `User.created_at`, new enrollments = `Enrollment.joined_at`) each vs the period before; the selected
   card is the metric the bar chart shows (7 days / 8 weeks / 6 months / 5 years, click a bar = pick that period);
   lesson calendar (one week, lessons of the chosen day; scheduled + ended = "Not completed"); seats filled ring +
-  platform totals; recent payments table. From 960 px the admin tabs are a sidebar (`.admin-shell` in app.css).
+  platform totals; recent payments table. From 960 px the admin sections live in the app's left sidebar (`#side-admin`, filled by
+  admin.js `tabs()` with counts) and the in-page pill tabs are hidden.
 - **Admins**: users in `ADMIN_TELEGRAM_IDS` are promoted at sign-in AND on their next authenticated request
   (`auth.get_current_user_optional`), so editing the env var + restarting is enough.
-- **My learning** (`#/my`, pages/student.js): streak card, month calendar, then the chosen day's lessons, classes,
-  payments, homework. **Streak** (`student.learning_streak`, in the dashboard) counts local class days (tz = the browser's
+- **My learning** (`#/my`, pages/student.js): "Next lesson" card with Join (when one is scheduled), streak card, month
+  calendar + the chosen day's lessons, classes, payments, homework. From 1100 px two columns (`.dash-main` calendar,
+  lessons, homework | `.dash-side` streak, classes, payments); below that one column ordered with CSS `order`. **Streak** (`student.learning_streak`, in the dashboard) counts local class days (tz = the browser's
   getTimezoneOffset) from `LessonRecord`s of completed lessons: a day with every lesson attended = +1, any missed
   lesson that day = back to 0; days without lessons, cancelled and not-yet-completed lessons don't count. Returns
   current / best / last 6 days. **Calendar** dots sit on the day number's top-right corner: class color = a real
   lesson, paler (`.cal-dot.usual`) = the class's usual weekday from today on (parsed from the free-text schedule
   by `scheduleWeekdays` in i18n.js; [] for anything it can't
-  read) with no lesson created yet; attended day = orange ring, missed = dashed red ring.
+  read) with no lesson created yet; attended day = sky-blue ring, missed = dashed red ring.
 - **Avatars**: no photo uploads. Users pick one of 10 preset pictures (`app/static/img/avatars/avatar-01..10.webp`,
   `AVATAR_COUNT` in models.py and core.js) at sign-up (one preselected at random) or from the Profile page sheet;
   stored as `User.avatar` (1..10, validated in `OnboardingIn` / `ProfileUpdateIn`). `services.user_photo()` decides what
@@ -209,18 +216,20 @@ docker-compose.yml  alternative Docker deployment (caddy + web + bot + db) — N
 - ORM collections stay loaded after commit (`expire_on_commit=False`): append to relationships
   (`tutor.documents.append(doc)`) instead of `db.add(child)` when the parent's list is returned afterwards.
 - Pages render into `#view` via `mount(view, html`...`)`; async page handlers receive `alive()` and must check it after awaits.
-- **Design "Slate"** (chosen by the client, Dec 2026; replaced the cream/orange "Bright" look): light grey `--bg`,
-  white `--surface` cards, royal-blue `--primary`, light sky-blue `--accent` for highlights (streak, attended days; always
-  with dark `--accent-ink` text), thin 1px `--line` borders, **flat: no shadows** (`--shadow*` = none, `--hard` =
-  transparent), radii `--radius-sm/--radius/--radius-lg`, Nunito 600 body / 800–900 headings. Covers are solid
-  `.tone-0…5` colors from the blue/grey family picked by `subjectInfo().tone`; code tile = white sticker. Segmented
-  controls/tabs render as grey pills (`--surface-3`), the active one in `--primary`. Reuse the tokens; never hard-code
-  colors except on covers (which look the same in both themes). Nunito comes from Google Fonts — CSP allows
-  only `fonts.googleapis.com` (style) and `fonts.gstatic.com` (font) for that.
+- **Design "Slate"** (chosen by the client, Dec 2026; replaced the cream/orange "Bright" look; calmed down the same month
+  after "looks AI and childish"): light grey `--bg`, white `--surface` cards, royal-blue `--primary` for actions and the
+  selected state, light sky-blue `--accent` only for progress (streak, attended days), thin 1px `--line` borders,
+  **flat: no shadows** (`--shadow*` = none), small radii (`--radius-sm` 10 / `--radius` 12 / `--radius-lg` 14 px),
+  **Manrope** 500 body / 600–700 headings (never heavier), sentence-case labels, **no emoji in the UI**. Covers are a
+  light tint of `.tone-0…5` (`--tone`, picked by `subjectInfo().tone`) with a white letter tile; never a solid block.
+  Badges are neutral grey; colour only for state (last seat, full, payment status). Chips = white + border, selected =
+  `--primary-soft` + primary border; segmented controls = grey track with a white selected tile; `.btn-accent` looks
+  like `.btn-primary`. Reuse the tokens; never hard-code colors except the tones. Manrope comes from Google Fonts —
+  CSP allows only `fonts.googleapis.com` (style) and `fonts.gstatic.com` (font) for that.
 - Flags emoji don't render on Windows → language classes use a code tile (`subjectIcon`), not flags.
 - Mobile first (Telegram is ~360 px wide): never put a shrinking text next to buttons in one row. The catalog
   results bar is [Filters][Sort] as a 2-column grid with the count on its own line below; ≥ 960 px it becomes
-  count-left / sort-right and the filter panel moves to the sidebar. Test at 360 px (`resize_window`).
+  count-left / sort-right and the filter panel sits in a right-hand column. Test at 360 px (`resize_window`).
 - Dates shown in the viewer's local time; `<input type=datetime-local>` values are converted with `new Date(v).toISOString()`.
 
 ## Recipes
@@ -235,8 +244,12 @@ docker-compose.yml  alternative Docker deployment (caddy + web + bot + db) — N
 
 ## Production (AWS EC2, Ubuntu 26.04) — no Docker in use there
 
-- URL: https://100-29-35-38.sslip.io (sslip.io hostname → Let's Encrypt cert via certbot, auto-renew timer).
-  Bare IP and http redirect to it. Bot: @tolkplatformbot. API docs hidden (ENVIRONMENT=production), DEMO_MODE=false.
+- URL: https://tolkedu.com (bought Dec 2026, DNS at Cloudflare with the proxy ON; Let's Encrypt cert via certbot,
+  auto-renew timer). www, http, the bare IP and the old https://100-29-35-38.sslip.io all 301 to it.
+  Behind Cloudflare: `/etc/nginx/conf.d/cloudflare-realip.conf` (set_real_ip_from Cloudflare ranges +
+  `real_ip_header CF-Connecting-IP`) keeps `$remote_addr` = the real client, so rate limits stay per user.
+  Refresh those ranges if Cloudflare changes them (cloudflare.com/ips). Another app ("aida",
+  aida.100-29-35-38.sslip.io) has its own nginx site on this server: leave it alone. Bot: @tolkplatformbot. API docs hidden (ENVIRONMENT=production), DEMO_MODE=false.
 - Code `/srv/tolk` (git clone of `main`, owned by system user `tolk`), venv `/srv/tolk/.venv`,
   uploads `/srv/tolk/data/uploads`, settings `/srv/tolk/.env` (mode 600; secrets generated on the server — never print).
 - systemd: `tolk-web` (uvicorn 127.0.0.1:8000, 2 workers, `alembic upgrade head` in ExecStartPre) and `tolk-bot`.

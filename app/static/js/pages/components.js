@@ -1,43 +1,38 @@
 // Reusable rendering blocks shared by several pages.
 import {
   avatar, fmtDate, fmtNumber, fmtPrice, fmtRelative, html, icon, meetingPlatform, mount, on, periodLabel, ratingBadge,
-  codeBadge, coverInner, scheduleParts, stars, state, subjectInfo,
+  codeBadge, coverInner, fmtSchedule, stars, state, subjectInfo,
 } from '../core.js';
 import { t } from '../i18n.js';
 
 export function seatsInfo(g) {
-  const tone = g.seats_left === 0 ? 'danger' : g.seats_left <= 1 ? 'warning' : 'success';
+  // plain text; colour only when it matters (last seat, full)
+  const cls = g.seats_left === 0 ? 'full' : g.seats_left <= 1 ? 'low' : '';
   const label = g.seats_left === 0 ? t('class_full') : t('seats_left', { n: g.seats_left });
-  return html`<span class="badge badge-${tone}">${label}</span>`;
+  return html`<span class="seats-left ${cls}">${label}</span>`;
 }
 
-/** The card's "when" column: the class time large with its days under it, or the days alone. */
-function whenColumn(schedule) {
-  const w = scheduleParts(schedule);
-  if (!w) return '';
-  if (w.time) return html`<div class="when"><div class="when-time">${w.time}</div>${w.days ? html`<div class="when-days">${w.days}</div>` : ''}</div>`;
-  // short day lists ("Пн · Пт") are set large; longer text ("По договорённости") stays small so the title keeps its room
-  return html`<div class="when days-only ${w.days.length > 13 ? 'long' : ''}"><div class="when-days">${w.days}</div></div>`;
+/** Teacher avatar, name and rating on one line (cards, class page). */
+export function teacherLine(tutor, link = false) {
+  if (!tutor) return '';
+  const name = link ? html`<a class="name truncate" href="#/teacher/${tutor.id}">${tutor.full_name}</a>` : html`<span class="name truncate">${tutor.full_name}</span>`;
+  return html`<div class="teacher-line">${avatar(tutor)}<div class="grow" style="display:flex;flex-direction:column;line-height:1.3">${name}${ratingBadge(tutor)}</div></div>`;
 }
 
 export function classCard(g) {
   const s = subjectInfo(g);
   return html`
     <a class="card class-card" href="#/class/${g.id}">
-      <div class="cover tone-${s.tone} ${g.poster_url ? 'has-poster' : ''}">
-        ${coverInner(g, s, 'lg')}<span class="subject">${s.label}</span>
-        ${g.level ? html`<span class="tag badge">${g.level}</span>` : ''}
-      </div>
+      <div class="cover tone-${s.tone} ${g.poster_url ? 'has-poster' : ''}">${coverInner(g, s, 'lg')}</div>
       <div class="body">
-        <div class="card-top">
-          <div class="grow">
-            ${codeBadge(g.code)}<h3 style="margin-top:6px">${g.title}</h3>
-            ${g.tutor ? html`<div class="row" style="margin-top:10px">${avatar(g.tutor, 'avatar-sm')}
-              <div class="grow"><div class="small bold truncate">${g.tutor.full_name}</div>${ratingBadge(g.tutor)}</div></div>` : ''}
-          </div>
-          ${whenColumn(g.schedule)}
+        <div>
+          <div class="card-kicker"><span>${s.label}</span>${g.level ? html`<span class="sep">•</span><span>${g.level}</span>` : ''}
+            ${g.code ? html`<span class="sep">•</span>${codeBadge(g.code)}` : ''}</div>
+          <h3>${g.title}</h3>
         </div>
+        ${teacherLine(g.tutor)}
         <div class="meta">
+          ${g.schedule ? html`<span>${icon('clock')}<span class="truncate">${fmtSchedule(g.schedule)}</span></span>` : ''}
           <span>${icon('users')}${t('group_size', { n: g.enrolled, max: g.max_students })}</span>
         </div>
         <div class="foot">
@@ -57,7 +52,7 @@ export function ratingSummary(avg, count, breakdown) {
   return html`
     <div class="row" style="align-items:flex-start;gap:20px;flex-wrap:wrap">
       <div class="center" style="min-width:110px">
-        <div style="font-size:40px;font-weight:800;line-height:1">${count ? avg.toFixed(1) : '—'}</div>
+        <div style="font-size:40px;font-weight:700;line-height:1">${count ? avg.toFixed(1) : '—'}</div>
         <div class="mt">${stars(avg || 0)}</div>
         <div class="tiny muted mt">${t('ratings_count', { n: count || 0 })}</div>
       </div>

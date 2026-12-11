@@ -14,13 +14,15 @@ let sheetRef = null;
 
 export async function render(view, params, query, alive) {
   const tab = TABS.includes(params.tab) ? params.tab : 'overview';
-  // Phones: title, pill tabs, page. From 960 px the tabs become a sidebar (app.css .admin-shell).
+  // Phones: title, pill tabs, page. From 960 px the sections live in the app's left sidebar instead.
   mount(view, html`<div class="container admin-shell"><div class="page-head"><div><h1>${t('admin_panel')}</h1></div></div>
     <nav class="tabs admin-nav" id="admin-tabs">${tabs(tab)}</nav><div id="admin-body">${loading()}</div></div>`);
   try {
     stats = await api('/api/admin/stats');
     if (!alive()) return;
     mount(document.getElementById('admin-tabs'), tabs(tab));
+    const side = document.getElementById('side-admin'); // desktop sidebar (app.js) shows the same sections + counts
+    if (side) mount(side, tabs(tab));
     const body = document.getElementById('admin-body');
     await PAGES[tab](body, query, alive);
   } catch (err) {
@@ -30,7 +32,7 @@ export async function render(view, params, query, alive) {
 
 const TAB_ICONS = { overview: 'level', payments: 'receipt', classes: 'book', teachers: 'board', users: 'users', discipline: 'shield' };
 
-function tabs(active) {
+export function tabs(active) {
   const counts = { payments: stats.pending_payments, teachers: stats.pending_tutors, discipline: stats.violations };
   return TABS.map((tab) => html`<a href="#/admin/${tab}" class="${tab === active ? 'active' : ''}">${icon(TAB_ICONS[tab])}<span>${t(`admin_${tab}`)}</span>
     ${counts[tab] ? html`<span class="count-dot">${counts[tab]}</span>` : ''}</a>`);

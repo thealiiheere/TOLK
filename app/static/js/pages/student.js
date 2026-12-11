@@ -41,19 +41,33 @@ export async function render(view, _params, _query, alive) {
   };
 
   mount(view, html`
-    <div class="container stack-lg" style="max-width:760px">
+    <div class="container stack-lg dash-page">
       <div class="page-head">
         <div><h1>${t('hi_name', { name: first })}</h1><p>${t('my_learning_subtitle')}</p></div>
       </div>
-      ${nothing ? html`<div class="card">${empty('🎒', t('no_classes_yet'), t('no_classes_yet_text'),
+      ${nothing ? html`<div class="card">${empty('', t('no_classes_yet'), t('no_classes_yet_text'),
         html`<a class="btn btn-primary" href="#/">${t('explore_classes')}</a>`)}</div>` : ''}
-      ${showCalendar ? streakCard(d) : ''}
+      <div class="dash">
+        <div class="dash-main stack-lg">
+      ${nextLessonCard(d)}
       ${showCalendar ? html`<section class="card cal-card" id="cal" aria-label="${t('calendar')}">${calendarInner()}</section>
         <section id="cal-day">${dayPanel()}</section>` : ''}
-      ${d.to_rate.length ? html`<section><div class="section-title"><h2>⭐ ${t('rate_lessons')}</h2></div>
+      ${d.to_rate.length ? html`<section><div class="section-title"><h2>${t('rate_lessons')}</h2></div>
         <div class="grid grid-2">${d.to_rate.map(rateCard)}</div></section>` : ''}
+      ${d.history.length ? html`<section class="dash-late"><div class="section-title"><h2>${t('past_lessons')}</h2></div>
+        <div class="card card-pad list">${d.history.map((l) => html`
+          <div class="list-item"><div class="grow"><div class="bold truncate">${l.group_title}</div>
+            <div class="tiny muted">${fmtDate(l.starts_at)}${l.topic ? ` · ${l.topic}` : ''}</div></div>
+            ${l.my_rating ? stars(l.my_rating) : html`<span class="tiny faint">${t('absent')}</span>`}</div>`)}</div></section>` : ''}
+      ${d.homework.length ? html`<section class="dash-late"><div class="section-title"><h2>${t('homework')}</h2></div>
+        <div class="card card-pad list">${d.homework.slice(0, 8).map((h) => html`
+          <div class="list-item"><div class="grow"><a class="bold truncate" style="display:block" href="${h.link}" target="_blank" rel="noopener">${h.link}</a>
+            <div class="tiny muted">${h.group_title || ''} · ${fmtDate(h.submitted_at)}${h.comment ? ` · ${h.comment}` : ''}</div></div></div>`)}</div></section>` : ''}
+        </div>
+        <div class="dash-side stack-lg">
+      ${showCalendar ? streakCard(d) : ''}
       ${d.classes.length ? html`<section><div class="section-title"><h2>${t('my_classes')}</h2></div>
-        <div class="grid grid-2">${d.classes.map(classCard)}</div></section>` : ''}
+        <div class="grid grid-2 dash-classes">${d.classes.map(classCard)}</div></section>` : ''}
       ${d.payments.length ? html`<section><div class="section-title"><h2>${t('payments')}</h2></div>
         <div class="card card-pad list">${d.payments.map((p) => html`
           <div class="list-item"><div class="grow"><div class="bold truncate">${p.group_title || '—'}</div>
@@ -61,17 +75,28 @@ export async function render(view, _params, _query, alive) {
             ${p.status === 'rejected' && p.admin_comment ? html`<div class="tiny" style="color:var(--danger)">${p.admin_comment}</div>` : ''}
             ${p.status === 'pending' ? html`<div class="tiny muted">${t('payment_pending_hint')}</div>` : ''}</div>
             ${paymentStatus(p.status)}</div>`)}</div></section>` : ''}
-      ${d.history.length ? html`<section><div class="section-title"><h2>${t('past_lessons')}</h2></div>
-        <div class="card card-pad list">${d.history.map((l) => html`
-          <div class="list-item"><div class="grow"><div class="bold truncate">${l.group_title}</div>
-            <div class="tiny muted">${fmtDate(l.starts_at)}${l.topic ? ` · ${l.topic}` : ''}</div></div>
-            ${l.my_rating ? stars(l.my_rating) : html`<span class="tiny faint">${t('absent')}</span>`}</div>`)}</div></section>` : ''}
-      ${d.homework.length ? html`<section><div class="section-title"><h2>${t('homework')}</h2></div>
-        <div class="card card-pad list">${d.homework.slice(0, 8).map((h) => html`
-          <div class="list-item"><div class="grow"><a class="bold truncate" style="display:block" href="${h.link}" target="_blank" rel="noopener">${h.link}</a>
-            <div class="tiny muted">${h.group_title || ''} · ${fmtDate(h.submitted_at)}${h.comment ? ` · ${h.comment}` : ''}</div></div></div>`)}</div></section>` : ''}
+        </div>
+      </div>
     </div>`);
   if (showCalendar) loadMonth();
+}
+
+// ---------- next lesson: the first thing an active learner needs ----------
+function nextLessonCard(d) {
+  const l = d.upcoming_lessons?.[0];
+  if (!l) return '';
+  const startsIn = (new Date(l.starts_at) - Date.now()) / 60000;
+  const ready = l.is_live || startsIn <= JOIN_EARLY_MIN;
+  const when = `${fmtDate(l.starts_at, { weekday: 'long', day: 'numeric', month: 'long' })}, ${fmtTime(l.starts_at)}`;
+  return html`<section class="card next-lesson ${l.is_live ? 'live' : ''}" aria-label="${t('next_lesson')}">
+    <div class="grow">
+      <div class="k">${l.is_live ? t('live_now') : t('next_lesson')}</div>
+      <h2 class="truncate">${l.group_title}</h2>
+      <div class="when">${when}${l.topic ? ` · ${l.topic}` : ''}</div>
+    </div>
+    ${l.meet_link ? html`<button class="btn ${ready ? 'btn-primary' : 'btn-outline'}" data-action="join" data-link="${l.meet_link}">${icon('video')} ${t('join_lesson')}</button>`
+      : html`<span class="badge badge-danger">${t('access_closed')}</span>`}
+  </section>`;
 }
 
 // ---------- streak ----------

@@ -36,7 +36,8 @@ const WEEKDAYS = [
   [['Ya', 'Вс', 'Sun'], 'ya yak yaksh yakshanba як якш якшанба вс вос воскр воскресенье su sun sunday'],
 ];
 const DAY_INDEX = new Map(WEEKDAYS.flatMap(([, words], i) => words.split(' ').map((w) => [w, i])));
-const DAY_CONNECTORS = new Set(['and', 'va', 'ва', 'hamda', 'ҳамда', 'и']);
+// joining words between days, plus the preposition before / after the time ("Пн, Пт в 21:00", "Du soat 19:00")
+const DAY_CONNECTORS = new Set(['and', 'va', 'ва', 'hamda', 'ҳамда', 'и', 'в', 'во', 'at', 'soat', 'соат', 'da', 'да']);
 // Whole-schedule phrases → UI key (compared after lowercasing, ё → е and unifying apostrophes)
 const SCHEDULE_PHRASES = {
   sched_daily: ['har kuni', 'ҳар куни', 'хар куни', 'каждый день', 'ежедневно', 'daily', 'every day', 'everyday'],
@@ -106,16 +107,11 @@ const D = {
 
   // explore
   hero_title: ["O'qituvchingizni toping va kichik guruhlarda o'rganing", 'Найдите своего преподавателя и учитесь в мини-группах', 'Find your teacher. Learn in small groups.'],
-  hero_title_a: ["O'qituvchingizni toping.", 'Найдите своего преподавателя.', 'Find your teacher.'],
-  hero_title_b: ["Kichik guruhlarda o'rganing.", 'Учитесь в мини-группах.', 'Learn in small groups.'],
   hero_text: [
     "Til kurslari va boshqa fanlar bo'yicha onlayn darslar. O'qituvchilar reytingi — haqiqiy o'quvchilar baholari asosida.",
     'Онлайн-занятия по языкам и другим предметам. Рейтинг преподавателей — по оценкам реальных учеников.',
     'Online classes in languages and other subjects. Teacher ratings come from real students after every lesson.',
   ],
-  hero_point_1: ["5 kishigacha guruhlar", 'Группы до 5 человек', 'Groups of up to 5'],
-  hero_point_2: ['Zoom / Google Meet orqali', 'Через Zoom / Google Meet', 'Live on Zoom / Google Meet'],
-  hero_point_3: ['Har darsdan keyin baho', 'Оценка после каждого урока', 'Rated after every lesson'],
   search_placeholder: ["Kurs, kurs kodi, fan yoki o'qituvchi…", 'Курс, код курса, предмет или преподаватель…', 'Class, course code, subject or teacher…'],
   course_code: ['Kurs kodi', 'Код курса', 'Course code'],
   poster: ['Afisha (kurs rasmi)', 'Афиша (картинка курса)', 'Poster (course picture)'],

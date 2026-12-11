@@ -4,19 +4,19 @@ import {
   ratingBadge, state, subjectInfo, toast, toastError,
 } from '../core.js';
 import { t } from '../i18n.js';
-import { classGrid, ratingSummary, reviewList, seatsInfo } from './components.js';
+import { classGrid, ratingSummary, reviewList, seatsInfo, teacherLine } from './components.js';
 
 let current = null; // group shown on the class page
 
 function cta(g) {
   const u = state.user;
   if (!u) return html`<button class="btn btn-primary btn-lg btn-block" data-action="go-login" data-next="/class/${g.id}">${t('sign_in_to_enroll')}</button>`;
-  if (u.role !== 'student' && u.role !== 'tutor') return html`<div class="notice notice-info small"><span class="ico">ℹ️</span><div>${t('only_students_enroll')}</div></div>`;
-  if (g.my.own_class) return html`<a class="btn btn-outline btn-lg btn-block" href="#/teach">🧑‍🏫 ${t('you_teach_this_class')}</a>`;
-  if (g.my.enrolled) return html`<a class="btn btn-success btn-lg btn-block" href="#/my">${icon('check')} ${t('you_are_enrolled')}</a>`;
-  if (g.my.pending_payment) return html`<button class="btn btn-outline btn-lg btn-block" disabled>⏳ ${t('payment_under_review')}</button>`;
+  if (u.role !== 'student' && u.role !== 'tutor') return html`<div class="notice notice-info small"><div>${t('only_students_enroll')}</div></div>`;
+  if (g.my.own_class) return html`<a class="btn btn-outline btn-lg btn-block" href="#/teach">${t('you_teach_this_class')}</a>`;
+  if (g.my.enrolled) return html`<a class="btn btn-outline btn-lg btn-block" href="#/my">${icon('check')} ${t('you_are_enrolled')}</a>`;
+  if (g.my.pending_payment) return html`<button class="btn btn-outline btn-lg btn-block" disabled>${icon('clock')} ${t('payment_under_review')}</button>`;
   if (g.seats_left === 0) return html`<button class="btn btn-outline btn-lg btn-block" disabled>${t('class_full')}</button>`;
-  return html`<button class="btn btn-accent btn-lg btn-block" data-action="enroll-open">${t('enroll_now')}</button>`;
+  return html`<button class="btn btn-primary btn-lg btn-block" data-action="enroll-open">${t('enroll_now')}</button>`;
 }
 
 export async function renderClass(view, params, _query, alive) {
@@ -36,17 +36,14 @@ function drawClass(view, g) {
     <div class="container">
       <div class="detail">
         <div class="stack-lg">
-          <div class="cover detail-cover tone-${s.tone} ${g.poster_url ? 'has-poster' : ''}">${coverInner(g, s, 'xl')}<span class="subject">${s.label}</span></div>
-          <div>
-            <div class="row-wrap" style="margin-bottom:8px">
-              <span class="badge badge-primary">${g.category === 'language' ? t('cat_language') : t('cat_other')}</span>
-              ${codeBadge(g.code)}
-              ${g.level ? html`<span class="badge">${icon('level')} ${g.level}</span>` : ''}
-              ${!g.is_published ? html`<span class="badge badge-warning">${t('unpublished')}</span>` : ''}
-            </div>
-            <h1 style="font-size:clamp(24px,4vw,32px)">${g.title}</h1>
-            ${tutor ? html`<div class="row mt">${avatar(tutor, 'avatar-sm')}<a href="#/teacher/${tutor.id}" class="bold">${tutor.full_name}</a>${ratingBadge(tutor)}</div>` : ''}
+          <div class="detail-head">
+            <div class="kicker"><a href="#/">${t('classes')}</a><span class="faint">/</span><span>${s.label}</span>
+              ${g.level ? html`<span class="faint">•</span><span>${g.level}</span>` : ''}${g.code ? html`<span class="faint">•</span>${codeBadge(g.code)}` : ''}
+              ${!g.is_published ? html`<span class="badge badge-warning">${t('unpublished')}</span>` : ''}</div>
+            <h1>${g.title}</h1>
+            ${teacherLine(tutor, true)}
           </div>
+          ${g.poster_url ? html`<div class="cover detail-cover has-poster">${coverInner(g, s, 'xl')}</div>` : ''}
           <div class="facts">
             <div class="fact"><div class="k">${t('schedule')}</div><div class="v">${fmtSchedule(g.schedule) || '—'}</div></div>
             <div class="fact"><div class="k">${t('price')}</div><div class="v">${fmtPrice(g.price)} / ${periodLabel(g.price_period)}</div></div>
@@ -57,11 +54,11 @@ function drawClass(view, g) {
           ${tutor ? html`<div class="card card-pad">
             <h3 style="margin-bottom:14px">${t('your_teacher')}</h3>
             <div class="row" style="align-items:flex-start">${avatar(tutor, 'avatar-lg')}
-              <div class="grow"><a href="#/teacher/${tutor.id}" class="bold" style="font-size:17px">${tutor.full_name}</a>
+              <div class="grow"><a href="#/teacher/${tutor.id}" class="bold" style="font-size:16px">${tutor.full_name}</a>
                 <div style="margin:4px 0">${ratingBadge(tutor)}</div>
                 ${tutor.subjects ? html`<div class="small muted">${tutor.subjects}</div>` : ''}</div></div>
             ${tutor.bio ? html`<p class="prose small mt">${tutor.bio}</p>` : ''}
-            <a class="btn btn-soft btn-sm mt" href="#/teacher/${tutor.id}">${t('view_profile')} ${icon('arrow')}</a>
+            <a class="btn btn-outline btn-sm mt" href="#/teacher/${tutor.id}">${t('view_profile')} ${icon('arrow')}</a>
           </div>` : ''}
           <div class="card card-pad">
             <h3 style="margin-bottom:14px">${t('student_reviews')}</h3>
@@ -71,8 +68,8 @@ function drawClass(view, g) {
           </div>
         </div>
         <aside class="side">
-          <div class="card card-pad stack">
-            <div class="price" style="font-size:26px">${fmtPrice(g.price)} <small>/ ${periodLabel(g.price_period)}</small></div>
+          <div class="card card-pad stack enroll-card">
+            <div class="price">${fmtPrice(g.price)} <small>/ ${periodLabel(g.price_period)}</small></div>
             <div>${seatsInfo(g)}</div>
             ${cta(g)}
             <div class="divider" style="margin:4px 0"></div>
@@ -109,7 +106,7 @@ function drawTeacher(view, tutor) {
       </div>
       <div>
         <div class="section-title"><h2>${t('teacher_classes')}</h2></div>
-        ${tutor.groups.length ? classGrid(tutor.groups) : empty('📚', t('no_open_classes'))}
+        ${tutor.groups.length ? classGrid(tutor.groups) : empty('', t('no_open_classes'))}
       </div>
       <div class="card card-pad">
         <h3 style="margin-bottom:14px">${t('student_reviews')}</h3>
@@ -129,15 +126,15 @@ function enrollSheet(g) {
       <form id="enroll-form" class="stack" data-submit="enroll-submit">
         <div class="between"><div><div class="bold">${g.title}</div><div class="small muted">${g.tutor?.full_name || ''}</div></div>
           <div class="price">${fmtPrice(g.price)}</div></div>
-        <div class="notice notice-info small"><span class="ico">💳</span><div>${t('enroll_pay_text', { amount: fmtPrice(g.price) })}</div></div>
+        <div class="notice notice-info small"><div>${t('enroll_pay_text', { amount: fmtPrice(g.price) })}</div></div>
         ${cfg.payment_card_number ? html`
           <div class="copy-box"><div><div class="tiny muted">${t('card_number')}</div><div class="mono">${cfg.payment_card_number}</div>
             ${cfg.payment_card_holder ? html`<div class="tiny muted">${cfg.payment_card_holder}</div>` : ''}</div>
             <button type="button" class="btn btn-outline btn-sm" data-action="copy" data-text="${cfg.payment_card_number.replace(/\s/g, '')}">${icon('copy')} ${t('copy')}</button></div>`
-          : html`<div class="notice notice-warning small"><span class="ico">⚠️</span><div>${t('card_not_configured', { contact: cfg.support_contact || '' })}</div></div>`}
+          : html`<div class="notice notice-warning small"><div>${t('card_not_configured', { contact: cfg.support_contact || '' })}</div></div>`}
         <label class="file-drop" id="receipt-drop">
           <input type="file" name="receipt" accept="image/jpeg,image/png,image/webp,application/pdf" data-change="receipt-picked">
-          <span style="font-size:30px">🧾</span>
+          ${icon('receipt')}
           <span class="bold">${t('upload_receipt')}</span>
           <span class="tiny">${t('upload_receipt_hint', { mb: cfg.max_upload_mb || 5 })}</span>
         </label>

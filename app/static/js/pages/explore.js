@@ -1,5 +1,5 @@
 // Explore / catalog page with filters (category, subjects, price range, teacher rating, free seats) and sorting.
-import { apiFresh, empty, errorBox, fmtNumber, html, icon, loading, mount, on, openSheet } from '../core.js';
+import { apiFresh, empty, errorBox, fmtNumber, html, icon, loading, mount, on, openSheet, state } from '../core.js';
 import { subjectName, t } from '../i18n.js';
 import { classGrid } from './components.js';
 
@@ -46,16 +46,15 @@ export async function render(view, _params, query, isAlive) {
   f = readQuery(query);
   mount(view, html`
     <div class="container">
-      <section class="hero">
-        <h1>${t('hero_title_a')}<br><span class="hl">${t('hero_title_b')}</span></h1>
-        <p>${t('hero_text')}</p>
+      <section class="hero ${state.user ? '' : 'guest'}">
+        ${state.user ? html`<h1>${t('classes')}</h1>` : html`<h1>${t('hero_title')}</h1><p>${t('hero_text')}</p>`}
         <form class="search" data-submit="f-search" role="search">
           ${icon('search')}
           <input class="input" name="q" type="search" value="${f.q}" placeholder="${t('search_placeholder')}" data-input="f-search-typing" autocomplete="off">
         </form>
-        <div class="hero-points"><span>${t('hero_point_1')}</span><span>${t('hero_point_2')}</span><span>${t('hero_point_3')}</span></div>
+        ${state.user ? '' : html`<ol class="how" aria-label="${t('how_enroll_works')}"><li>${t('enroll_step_1')}</li><li>${t('enroll_step_2')}</li><li>${t('enroll_step_3')}</li></ol>`}
       </section>
-      <div class="seg" id="cat-tabs" style="margin-bottom:16px">${catTabs()}</div>
+      <div class="seg" id="cat-tabs">${catTabs()}</div>
       <div class="explore">
         <aside class="filters-panel card card-pad" id="filters-aside">${loading()}</aside>
         <section>

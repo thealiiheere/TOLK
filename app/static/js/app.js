@@ -1,4 +1,4 @@
-// App boot: Telegram integration, session restore, shell (top bar + bottom tabs), routing.
+// App boot: Telegram integration, session restore, shell (phones: top bar + bottom tabs; desktop: left sidebar), routing.
 import {
   api, avatar, currentRoute, findRoute, go, homeFor, html, icon, inTelegram, mount, nextRender, on, route, setToken,
   setUser, state, storage, toastError,
@@ -125,6 +125,32 @@ function renderShell(activeTab = '') {
   tabbar.hidden = !showTabbar;
   document.body.classList.toggle('no-tabbar', !showTabbar);
   mount(tabbar, items.map((i) => html`<a href="${i.href}" class="${i.tab === activeTab ? 'active' : ''}">${icon(i.icon)}<span>${i.label}</span></a>`));
+  renderSidenav(items, activeTab);
+}
+
+// Desktop (>= 960 px, app.css): one left sidebar replaces the top bar: brand, pages, admin sections,
+// then language, full screen and the signed-in user (opens Profile) at the bottom.
+function renderSidenav(items, activeTab) {
+  const u = state.user;
+  const link = (i) => html`<a href="${i.href}" class="${i.tab === activeTab ? 'active' : ''}">${icon(i.icon)}<span>${i.label}</span></a>`;
+  const adminTab = currentRoute().path.split('/')[2] || 'overview';
+  mount(document.getElementById('sidenav'), html`
+    <a class="brand" href="#/"><span class="brand-mark">T</span><span>TOLK<small>${t('tagline')}</small></span></a>
+    <nav class="side-nav">${items.filter((i) => !i.mobileOnly && i.tab !== 'admin').map(link)}</nav>
+    ${u?.role === 'admin' && u.onboarded ? html`<div class="side-label">${t('admin_panel')}</div>
+      <nav class="side-nav" id="side-admin">${admin.tabs(activeTab === 'admin' ? adminTab : '')}</nav>` : ''}
+    <div class="side-foot">
+      <div class="side-lang" role="group" aria-label="${t('interface_language')}">${Object.entries(LANGS).map(([code, name]) => html`
+        <button class="${code === getLang() ? 'active' : ''}" data-action="set-lang" data-lang="${code}" title="${name}" aria-pressed="${code === getLang()}">${code.toUpperCase()}</button>`)}</div>
+      ${state.fullscreenCapable ? html`<button class="side-row" data-action="toggle-fullscreen">
+        ${icon(state.tg.isFullscreen ? 'minimize' : 'maximize')}<span>${state.tg.isFullscreen ? t('exit_fullscreen') : t('enter_fullscreen')}</span></button>` : ''}
+      ${u ? html`<div class="side-user">
+          <a class="side-me ${activeTab === 'profile' ? 'active' : ''}" href="${u.onboarded ? '#/profile' : '#/welcome'}" title="${t('profile')}">
+            ${avatar(u, 'avatar-sm')}<span class="grow"><span class="bold truncate">${u.full_name}</span><span class="tiny muted">${t(`role_${u.role}`)}</span></span></a>
+          <button class="side-icon" data-action="logout" aria-label="${t('sign_out')}" title="${t('sign_out')}">${icon('logout')}</button>
+        </div>`
+        : html`<a class="btn btn-primary" href="#/login">${t('nav_sign_in')}</a>`}
+    </div>`);
 }
 
 let lastPath = null;
@@ -158,7 +184,8 @@ on('set-lang', async (el) => {
   const lang = el.dataset.lang;
   setLang(lang);
   storage.set('tolk_lang', lang);
-  document.getElementById('lang-menu').open = false;
+  const menu = document.getElementById('lang-menu');
+  if (menu) menu.open = false;
   if (state.user) {
     try { setUser(await api('/api/auth/me', { method: 'PATCH', body: { lang } })); } catch { /* keep local choice */ }
   }
