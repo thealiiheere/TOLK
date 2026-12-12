@@ -107,12 +107,18 @@ docker-compose.yml  alternative Docker deployment (caddy + web + bot + db) — N
 
 - **Catalog visibility**: group `is_published` AND has a tutor with `tutor_status="approved"` and not blocked
   (`catalog._public_groups`).
-- **Landing page** (`#/` for guests, pages/landing.js): own header/footer (app.js sets `body.landing-mode`, which
-  hides the app bar, sidebar and tab bar), warm white + the logo's orange (`--lp-*` tokens, dark variant too), the
-  TOLK wordmark drawn inline by `logo()` (T, speech-bubble O with a smile, l, K). Courses, prices, seats and the
-  "from" price come live from `/api/catalog/groups` (never hard-code them); facts are product truths, no invented
-  stats or testimonials. Every CTA goes to `#/login` (Telegram sign-in). Signed-in users get the catalog at `#/`;
-  guests browse it at `#/classes` (explore.js keeps whichever path it was opened on).
+- **Landing page** (`#/` for guests, pages/landing.js + mascot.js + landing-art.js): own header/footer (app.js sets
+  `body.landing-mode`, which hides the app bar, sidebar and tab bar), cream + TOLK orange (`--lp-*` tokens, brand
+  #F47721), the flat wordmark from `logo()` (T, speech-bubble O with a smile, L, K: capital L) in the header/footer.
+  Hero ("Alternative 3", client's reference): ONE wordmark only, the serif headline "Welcome to / TOLK!" (Playfair
+  Display, loaded by landing.js only on this page; body stays Manrope), and on the right ONLY the standalone mascot
+  (mascot.js: SVG speech-bubble O; pupils follow the pointer within their eyeballs, blinks, hover/click reactions,
+  look-around on touch screens) with four floating flags (UK, ES, KR, FR), sparkles and soft peach circles. No
+  scroll choreography; reduced motion stops the idle floats. Language
+  cards (flags + drawn landmarks, landing-art.js) show live course counts per language or "Coming soon"; courses,
+  prices, seats and the "from" price come live from `/api/catalog/groups` (never hard-code them); facts are product
+  truths, no invented stats or testimonials. Every CTA goes to `#/login` (Telegram sign-in). Signed-in users get the
+  catalog at `#/`; guests browse it at `#/classes` (explore.js keeps whichever path it was opened on).
 - **Catalog page**: guests get a one-line headline + 3-step "how it works" row; signed-in users just "Classes" +
   search. Class card = subject · level · code, title, teacher + rating, schedule, group size, price + seats left.
 - **Catalog search** (`q`): case-insensitive substring over course code, title, subject, description, teacher name.
@@ -291,8 +297,11 @@ docker-compose.yml  alternative Docker deployment (caddy + web + bot + db) — N
   Bot API 8.0+; phones untouched) plus a toggle button. In full screen Telegram overlays its buttons: layout uses
   `--safe-top` (= Telegram's `--tg-safe-area-inset-top` + `--tg-content-safe-area-inset-top`) on the app bar and
   sticky panels — keep that when adding sticky/fixed elements at the top.
-- telegram-web-app.js reports `colorScheme: 'light'` even outside Telegram: only trust it when `inTelegram()`,
-  otherwise use `prefers-color-scheme` (app.js `applyTheme`).
+- Theme: **light for everyone by default** (client's choice, Dec 2026): neither the OS nor Telegram's dark mode switches
+  it. Dark only when the user picks it on the Profile page ("Theme" row → `tolk_theme` in localStorage, per device;
+  app.js `applyTheme` listens for the `tolk-theme` event). Guests (landing page) always get light.
+- `.env` here says `ENVIRONMENT=production`; the `tolk-dev` launch config overrides it with `development`, otherwise
+  `asset_version()` is computed once and the browser keeps serving old JS after edits.
 - Receipts and certificates are never publicly served: only through signed links (app/filelinks.py) handed to admins.
   Don't go back to fetch-with-token + blob: URLs (Telegram's Android WebView didn't show them), and never call
   `openLink` / `window.open` after an `await` (Telegram and popup blockers silently ignore it): the admin `file-view`
