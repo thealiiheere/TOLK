@@ -85,16 +85,24 @@ app/
     files.py     /api/files/{certificate|receipt}/{id}?exp&sig: private file through a signed link (403
                  file_link_expired), inline, no-store, CSP frame-ancestors 'none' only (lets the browser's PDF viewer run)
   static/
-    index.html   shell only (appbar, #view, tabbar, #toasts)
-    css/app.css  "Slate" design: tokens on :root, dark theme via [data-theme=dark] (synced with Telegram colorScheme)
+    index.html   shell only (appbar, #view, tabbar, #toasts) + the shared SVG gradient #lpSky the drawn scenes use;
+                 loads Manrope + Playfair Display from Google Fonts
+    css/app.css  "Warm" design: tokens on :root, dark theme via [data-theme=dark] (see Conventions)
+    js/art.js    shared artwork, no imports: FLAG_SVGS + LANG_FLAG (language code → flag), SCENES (drawn landmark
+                 scenes per language + `code` / `math` scenes), sceneKey(group) picks a scene (or null)
     js/core.js   state, html`` templating (auto-escapes), api(), router, on() event delegation, sheets, toasts,
-                 formatting (price/date/fmtCompact; Uzbek dates spelled out where Intl lacks uz data), avatar/stars/subjectInfo/subjectIcon/coverInner/codeBadge, icons, session helpers
+                 formatting (price/date/fmtCompact; Uzbek dates spelled out where Intl lacks uz data), avatar/stars/subjectInfo/subjectIcon/coverInner/codeBadge/langFlag/subjectMark, icons, session helpers,
+                 theme helpers (themePref / setThemePref → `tolk:theme` event / currentTheme)
     js/i18n.js   UI dictionary: key → [uz, ru, en]; t(key, {params}); language names for class subjects
     js/app.js    boot (Telegram init, theme, session restore), routes table; shell = top bar + bottom tab bar on
-                 phones, one left sidebar from 960 px (renderSidenav: pages, admin sections, language, user -> Profile)
-    js/pages/    landing.js (guest landing at #/), explore.js (catalog+filters), class.js (class page, teacher page, enroll sheet),
+                 phones, one left sidebar from 960 px (renderSidenav: logo + tagline, pages, admin sections, language
+                 + theme toggle, user -> Profile). Students' sidebar: Home (#/my), Explore, My courses / My schedule /
+                 Payments (= #/my?s=classes|calendar|payments: student.js renderFocus shows only that part with its own title), Help (Telegram
+                 support contact, else Profile); `side: true` items stay out of the phone tab bar
+    js/pages/    landing.js (guest landing at #/; mascot.js, landing-art.js), explore.js (catalog+filters), class.js (class page, teacher page, enroll sheet),
                  account.js (login, onboarding, profile), student.js, tutor.js, admin.js,
-                 components.js (class cards, reviews, lesson rows, certificatesField/certificatesError/documentList)
+                 components.js (class cards, reviews, lesson rows, certificatesField/certificatesError/documentList,
+                 mascotEmpty = empty state with the mascot, successSheet = mascot "done" sheet after enrolling / homework)
 alembic/versions/   0001_initial_schema, 0002_tutor_documents, 0003_course_code (data migration: backfills codes),
                     0004_group_poster, 0005_user_activity (data migration: backfills activity from sign-ups,
                     sessions and payments), 0006_user_avatar
@@ -119,8 +127,10 @@ docker-compose.yml  alternative Docker deployment (caddy + web + bot + db) — N
   prices, seats and the "from" price come live from `/api/catalog/groups` (never hard-code them); facts are product
   truths, no invented stats or testimonials. Every CTA goes to `#/login` (Telegram sign-in). Signed-in users get the
   catalog at `#/`; guests browse it at `#/classes` (explore.js keeps whichever path it was opened on).
-- **Catalog page**: guests get a one-line headline + 3-step "how it works" row; signed-in users just "Classes" +
-  search. Class card = subject · level · code, title, teacher + rating, schedule, group size, price + seats left.
+- **Catalog page**: guests get a one-line headline + 3-step "how it works" row; signed-in users "Classes" + a
+  one-line subtitle. Then a pill search field with a Search button (hidden below 480 px; typing searches live) and
+  All / Languages / Other subjects pills. Class card = cover (level badge), flag + subject + code, title, teacher +
+  rating, schedule, group size + seats left, price + orange arrow. No results = mascot empty state.
 - **Catalog search** (`q`): case-insensitive substring over course code, title, subject, description, teacher name.
   Filters: category, subjects (comma list), price_min/max, min_rating (tutor average), has_seats; sort
   rating / price_asc / price_desc / newest.
@@ -181,15 +191,16 @@ docker-compose.yml  alternative Docker deployment (caddy + web + bot + db) — N
   admin.js `tabs()` with counts) and the in-page pill tabs are hidden.
 - **Admins**: users in `ADMIN_TELEGRAM_IDS` are promoted at sign-in AND on their next authenticated request
   (`auth.get_current_user_optional`), so editing the env var + restarting is enough.
-- **My learning** (`#/my`, pages/student.js): "Next lesson" card with Join (when one is scheduled), streak card, month
-  calendar + the chosen day's lessons, classes, payments, homework. From 1100 px two columns (`.dash-main` calendar,
+- **My learning** (`#/my`, pages/student.js): greeting "Hi, {name}!" with the small mascot (eyes follow the pointer),
+  "Next lesson" card with Join (when one is scheduled), streak card, month calendar + the chosen day's lessons,
+  homework sent (the backend has no assignments or deadlines: only submissions), classes, payments. From 1100 px two columns (`.dash-main` calendar,
   lessons, homework | `.dash-side` streak, classes, payments); below that one column ordered with CSS `order`. **Streak** (`student.learning_streak`, in the dashboard) counts local class days (tz = the browser's
   getTimezoneOffset) from `LessonRecord`s of completed lessons: a day with every lesson attended = +1, any missed
   lesson that day = back to 0; days without lessons, cancelled and not-yet-completed lessons don't count. Returns
   current / best / last 6 days. **Calendar** dots sit on the day number's top-right corner: class color = a real
   lesson, paler (`.cal-dot.usual`) = the class's usual weekday from today on (parsed from the free-text schedule
   by `scheduleWeekdays` in i18n.js; [] for anything it can't
-  read) with no lesson created yet; attended day = sky-blue ring, missed = dashed red ring.
+  read) with no lesson created yet; attended day = green ring, missed = dashed red ring; selected day = orange.
 - **Avatars**: no photo uploads. Users pick one of 10 preset pictures (`app/static/img/avatars/avatar-01..10.webp`,
   `AVATAR_COUNT` in models.py and core.js) at sign-up (one preselected at random) or from the Profile page sheet;
   stored as `User.avatar` (1..10, validated in `OnboardingIn` / `ProfileUpdateIn`). `services.user_photo()` decides what
@@ -232,18 +243,26 @@ docker-compose.yml  alternative Docker deployment (caddy + web + bot + db) — N
 - ORM collections stay loaded after commit (`expire_on_commit=False`): append to relationships
   (`tutor.documents.append(doc)`) instead of `db.add(child)` when the parent's list is returned afterwards.
 - Pages render into `#view` via `mount(view, html`...`)`; async page handlers receive `alive()` and must check it after awaits.
-- **Design "Slate"** (chosen by the client, Dec 2026; replaced the cream/orange "Bright" look; calmed down the same month
-  after "looks AI and childish"): light grey `--bg`, white `--surface` cards, royal-blue `--primary` for actions and the
-  selected state, light sky-blue `--accent` only for progress (streak, attended days), thin 1px `--line` borders,
-  **flat: no shadows** (`--shadow*` = none), small radii (`--radius-sm` 10 / `--radius` 12 / `--radius-lg` 14 px),
-  **Manrope** 500 body / 600–700 headings (never heavier), sentence-case labels, **no emoji in the UI**. Covers are a
-  light tint of `.tone-0…5` (`--tone`, picked by `subjectInfo().tone`) with a white letter tile; never a solid block.
-  Badges are neutral grey; colour only for state (last seat, full, payment status). Chips = white + border, selected =
-  `--primary-soft` + primary border; segmented controls = grey track with a white selected tile; `.btn-accent` looks
-  like `.btn-primary`. **Dark theme = "black and burnt orange"**: near-black neutral greys (`--bg` #0a0a0a), and
-  `--primary` / `--accent` turn burnt orange (#ea580c / #fb923c); dark covers are almost neutral. Reuse the tokens; never hard-code colors except the tones. Manrope comes from Google Fonts —
+- **Design "Warm"** (client brief, Dec 2026; replaced "Slate"): cream `--bg` #FFFCF8, `--sidebar` #FFF9F3, white
+  `--surface`, `--surface-2/3` warm tints, TOLK orange `--primary` #F47721 (+ `--primary-2` #FF913D for gradients,
+  `--primary-soft` #FFF0E3 for selected/soft fills), text #24201E, `--muted`, borders `--border` #F1E7DE / `--line`.
+  **Orange text uses `--primary-text`** (darker, readable); `--primary` is for fills, borders and icons. Soft warm
+  shadows (`--shadow-sm` / `--shadow`), radii 12 / 16 / 20, pill buttons (primary = orange gradient + glow), pill
+  chips/tabs (`.seg-pills` = separate pills with the chosen one orange), custom radio dots, orange range slider.
+  Headings h1 + big numbers in **Playfair Display** (`--font-serif`), UI in **Manrope** 500 / 600–700; sentence-case
+  labels, no emoji in the UI. Body has two faint orange radial glows. **Dark theme**: warm charcoal (`--bg` #141211,
+  `--sidebar` #1C1917, `--surface` #24201E, `--surface-2` #2C2622, `--primary-soft` #482713, text #FFF8F0, muted
+  #B8ADA5, borders #39312D); the active sidebar item is an orange gradient. **Theme choice**: the stored pick
+  (`localStorage tolk_theme` = light | dark; Profile → Theme sheet, or the sun/moon button in the sidebar / top bar)
+  wins, else Telegram's colorScheme (inside Telegram only), else `prefers-color-scheme` (app.js `applyTheme`, also
+  updates meta theme-color). **Covers** (`coverInner`): the poster if uploaded, else a drawn scene from art.js
+  (language landmark, code editor, chalkboard; dimmed in dark), else a light tint of `.tone-0…5` with the letter tile;
+  class cards put the level on the cover (`.cover-badge`) and a flag (`subjectMark`) before the subject. **Mascot**
+  (mascot.js, `.mascot-wrap` + `attachMascot`) only in the greeting, empty states and success sheets. Motion is
+  subtle (hover lift, press scale) and `prefers-reduced-motion` stops the idle bobbing/flicker. Badges stay neutral;
+  colour only for state. Reuse the tokens; never hard-code colors except tones, flags and scenes. Google Fonts —
   CSP allows only `fonts.googleapis.com` (style) and `fonts.gstatic.com` (font) for that.
-- Flags emoji don't render on Windows → language classes use a code tile (`subjectIcon`), not flags.
+- Flags emoji don't render on Windows → flags are SVGs (art.js `FLAG_SVGS` via `langFlag` / `subjectMark`), never emoji.
 - Mobile first (Telegram is ~360 px wide): never put a shrinking text next to buttons in one row. The catalog
   results bar is [Filters][Sort] as a 2-column grid with the count on its own line below; ≥ 960 px it becomes
   count-left / sort-right and the filter panel sits in a right-hand column. Test at 360 px (`resize_window`).
@@ -297,9 +316,8 @@ docker-compose.yml  alternative Docker deployment (caddy + web + bot + db) — N
   Bot API 8.0+; phones untouched) plus a toggle button. In full screen Telegram overlays its buttons: layout uses
   `--safe-top` (= Telegram's `--tg-safe-area-inset-top` + `--tg-content-safe-area-inset-top`) on the app bar and
   sticky panels — keep that when adding sticky/fixed elements at the top.
-- Theme: **light for everyone by default** (client's choice, Dec 2026): neither the OS nor Telegram's dark mode switches
-  it. Dark only when the user picks it on the Profile page ("Theme" row → `tolk_theme` in localStorage, per device;
-  app.js `applyTheme` listens for the `tolk-theme` event). Guests (landing page) always get light.
+- telegram-web-app.js reports `colorScheme: 'light'` even outside Telegram: only trust it when `inTelegram()`,
+  otherwise use `prefers-color-scheme` (app.js `applyTheme`).
 - `.env` here says `ENVIRONMENT=production`; the `tolk-dev` launch config overrides it with `development`, otherwise
   `asset_version()` is computed once and the browser keeps serving old JS after edits.
 - Receipts and certificates are never publicly served: only through signed links (app/filelinks.py) handed to admins.

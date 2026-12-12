@@ -1,7 +1,7 @@
 // Sign in, first-time sign-up (student or teacher) and profile settings.
 import {
   AVATAR_COUNT, api, avatar, avatarUrl, busy, completeLogin, errorBox, formData, go, homeFor, html, icon, inTelegram, loading, mount, on,
-  openSheet, setToken, setUser, state, storage, toast, toastError,
+  openSheet, setThemePref, setToken, setUser, state, storage, themePref, toast, toastError,
 } from '../core.js';
 import { LANGS, getLang, setLang, t } from '../i18n.js';
 import { certificatesError, certificatesField } from './components.js';
@@ -198,6 +198,7 @@ export function renderProfile(view) {
           <div class="card settings-list">
             ${row('phone-open', 'phone', t('phone'), u.phone || t('not_set'))}
             ${row('lang-open', 'globe', t('interface_language'), LANGS[u.lang] || '')}
+            ${row('theme-open', 'moon', t('theme'), t(`theme_${themePref() || 'system'}`))}
           </div>
         </section>
 
@@ -276,6 +277,22 @@ on('lang-open', () => {
   });
 });
 on('lang-pick', (el) => saveProfile({ lang: el.dataset.lang }));
+// Theme is a per-device choice (localStorage), not saved on the account: app.js applies it.
+on('theme-open', () => {
+  const cur = themePref() || 'system';
+  profileSheet = openSheet({
+    title: t('theme'),
+    body: html`<div class="card settings-list">${[['system', 'globe'], ['light', 'sun'], ['dark', 'moon']].map(([v, ico]) => html`
+      <button type="button" class="settings-row" data-action="theme-pick" data-v="${v}" aria-pressed="${cur === v}">
+        <span class="settings-ico">${icon(ico)}</span><span class="grow"><span class="bold">${t(`theme_${v}`)}</span>
+        ${v === 'system' ? html`<span class="tiny muted" style="display:block">${t('theme_system_hint')}</span>` : ''}</span>${cur === v ? icon('check') : ''}</button>`)}</div>`,
+  });
+});
+on('theme-pick', (el) => {
+  setThemePref(el.dataset.v === 'system' ? '' : el.dataset.v);
+  profileSheet?.close();
+  renderProfile(document.getElementById('view'));
+});
 on('profile-field', async (form) => {
   const data = formData(form);
   if (data.avatar) data.avatar = Number(data.avatar);

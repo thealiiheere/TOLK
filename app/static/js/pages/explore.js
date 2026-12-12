@@ -1,7 +1,7 @@
 // Explore / catalog page with filters (category, subjects, price range, teacher rating, free seats) and sorting.
-import { apiFresh, currentRoute, empty, errorBox, fmtNumber, html, icon, loading, mount, on, openSheet, state } from '../core.js';
+import { apiFresh, currentRoute, errorBox, fmtNumber, html, icon, loading, mount, on, openSheet, state } from '../core.js';
 import { subjectName, t } from '../i18n.js';
-import { classGrid } from './components.js';
+import { classGrid, mascotEmpty } from './components.js';
 
 const RATING_OPTIONS = [0, 3, 4, 4.5];
 let filters = null; // options from /api/catalog/filters
@@ -47,16 +47,19 @@ export async function render(view, _params, query, isAlive) {
   mount(view, html`
     <div class="container">
       <section class="hero ${state.user ? '' : 'guest'}">
-        ${state.user ? html`<h1>${t('classes')}</h1>` : html`<h1>${t('hero_title')}</h1><p>${t('hero_text')}</p>`}
-        <form class="search" data-submit="f-search" role="search">
+        ${state.user ? html`<h1>${t('classes')}</h1><p>${t('explore_subtitle')}</p>` : html`<h1>${t('hero_title')}</h1><p>${t('hero_text')}</p>`}
+        <form class="search search-lg" data-submit="f-search" role="search">
           ${icon('search')}
-          <input class="input" name="q" type="search" value="${f.q}" placeholder="${t('search_placeholder')}" data-input="f-search-typing" autocomplete="off">
+          <input class="input" name="q" type="search" value="${f.q}" placeholder="${t('search_placeholder')}" data-input="f-search-typing" autocomplete="off" aria-label="${t('search_placeholder')}">
+          <button class="btn btn-primary search-go" type="submit">${t('search_btn')}</button>
         </form>
         ${state.user ? '' : html`<ol class="how" aria-label="${t('how_enroll_works')}"><li>${t('enroll_step_1')}</li><li>${t('enroll_step_2')}</li><li>${t('enroll_step_3')}</li></ol>`}
       </section>
-      <div class="seg" id="cat-tabs">${catTabs()}</div>
+      <div class="seg seg-pills" id="cat-tabs" role="group" aria-label="${t('categories')}">${catTabs()}</div>
       <div class="explore">
-        <aside class="filters-panel card card-pad" id="filters-aside">${loading()}</aside>
+        <aside class="filters-panel card card-pad" aria-label="${t('filters')}">
+          <div class="filters-head">${icon('filter')}<h3>${t('filters')}</h3></div>
+          <div id="filters-aside">${loading()}</div></aside>
         <section>
           <div class="results-bar">
             <div class="results-controls">
@@ -88,7 +91,7 @@ export async function render(view, _params, query, isAlive) {
 
 function catTabs() {
   return [['', t('cat_all')], ['language', t('cat_language')], ['other', t('cat_other')]].map(
-    ([v, label]) => html`<button type="button" class="${f.cat === v ? 'active' : ''}" data-action="f-cat" data-v="${v}">${label}</button>`,
+    ([v, label]) => html`<button type="button" class="${f.cat === v ? 'active' : ''}" data-action="f-cat" data-v="${v}" aria-pressed="${f.cat === v}">${label}</button>`,
   );
 }
 
@@ -174,7 +177,7 @@ async function loadResults() {
       mount(document.getElementById('results-count'), t('classes_found', { n: groups.length }));
       const footBtn = sheet?.el.querySelector('[data-results-btn]');
       if (footBtn) footBtn.textContent = t('show_results', { n: groups.length });
-      mount(box, groups.length ? classGrid(groups) : empty('🔎', t('no_classes_title'), t('no_classes_text'),
+      mount(box, groups.length ? classGrid(groups) : mascotEmpty(t('no_classes_title'), t('no_classes_text'),
         activeCount() || f.q ? html`<button class="btn btn-soft" data-action="f-clear">${t('clear_filters')}</button>` : ''));
     }, { query });
   } catch (err) {

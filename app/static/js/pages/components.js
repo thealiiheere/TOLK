@@ -1,9 +1,10 @@
 // Reusable rendering blocks shared by several pages.
 import {
-  avatar, fmtDate, fmtNumber, fmtPrice, fmtRelative, html, icon, meetingPlatform, mount, on, periodLabel, ratingBadge,
-  codeBadge, coverInner, fmtSchedule, stars, state, subjectInfo,
+  avatar, fmtDate, fmtNumber, fmtPrice, fmtRelative, html, icon, meetingPlatform, mount, on, openSheet, periodLabel, ratingBadge,
+  codeBadge, coverInner, fmtSchedule, stars, state, subjectInfo, subjectMark,
 } from '../core.js';
 import { t } from '../i18n.js';
+import { mascotSvg } from './mascot.js';
 
 export function seatsInfo(g) {
   // plain text; colour only when it matters (last seat, full)
@@ -23,24 +24,43 @@ export function classCard(g) {
   const s = subjectInfo(g);
   return html`
     <a class="card class-card" href="#/class/${g.id}">
-      <div class="cover tone-${s.tone} ${g.poster_url ? 'has-poster' : ''}">${coverInner(g, s, 'lg')}</div>
+      <div class="cover tone-${s.tone} ${g.poster_url ? 'has-poster' : ''}">${coverInner(g, s, 'lg')}
+        ${g.level ? html`<span class="cover-badge">${g.level}</span>` : ''}</div>
       <div class="body">
         <div>
-          <div class="card-kicker"><span>${s.label}</span>${g.level ? html`<span class="sep">•</span><span>${g.level}</span>` : ''}
-            ${g.code ? html`<span class="sep">•</span>${codeBadge(g.code)}` : ''}</div>
+          <div class="card-kicker">${subjectMark(g, s)}<span class="subj">${s.label}</span>${g.code ? codeBadge(g.code) : ''}</div>
           <h3>${g.title}</h3>
         </div>
         ${teacherLine(g.tutor)}
         <div class="meta">
           ${g.schedule ? html`<span>${icon('clock')}<span class="truncate">${fmtSchedule(g.schedule)}</span></span>` : ''}
-          <span>${icon('users')}${t('group_size', { n: g.enrolled, max: g.max_students })}</span>
+          <span>${icon('users')}<span>${t('group_size', { n: g.enrolled, max: g.max_students })}</span><span class="sep">·</span>${seatsInfo(g)}</span>
         </div>
         <div class="foot">
           <div class="price">${fmtPrice(g.price)} <small>/ ${periodLabel(g.price_period)}</small></div>
-          ${seatsInfo(g)}
+          <span class="go-btn" aria-hidden="true">${icon('arrow')}</span>
         </div>
       </div>
     </a>`;
+}
+
+/** Empty state with the mascot (used sparingly: no classes yet, no search results). */
+export function mascotEmpty(title, text, action = '') {
+  return html`<div class="empty empty-mascot">
+    <div class="mascot-wrap mascot-sm">${mascotSvg(t('lp_mascot_label'))}</div>
+    <h3>${title}</h3>${text ? html`<p>${text}</p>` : ''}${action ? html`<div class="mt">${action}</div>` : ''}</div>`;
+}
+
+/** Confirmation after an action that matters (homework sent, receipt sent): the mascot smiles. */
+export function successSheet({ title, text, onClose }) {
+  return openSheet({
+    title,
+    body: html`<div class="success-sheet">
+      <div class="mascot-wrap mascot-md is-happy">${mascotSvg(t('lp_mascot_label'))}</div>
+      <h3>${title}</h3>${text ? html`<p>${text}</p>` : ''}</div>`,
+    foot: html`<button class="btn btn-primary btn-block" data-close>${t('ok_thanks')}</button>`,
+    onClose,
+  });
 }
 
 export function classGrid(groups) {

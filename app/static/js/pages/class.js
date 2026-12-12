@@ -4,7 +4,8 @@ import {
   ratingBadge, state, subjectInfo, toast, toastError,
 } from '../core.js';
 import { t } from '../i18n.js';
-import { classGrid, ratingSummary, reviewList, seatsInfo, teacherLine } from './components.js';
+import { sceneKey } from '../art.js';
+import { classGrid, ratingSummary, reviewList, seatsInfo, successSheet, teacherLine } from './components.js';
 
 let current = null; // group shown on the class page
 
@@ -43,7 +44,7 @@ function drawClass(view, g) {
             <h1>${g.title}</h1>
             ${teacherLine(tutor, true)}
           </div>
-          ${g.poster_url ? html`<div class="cover detail-cover has-poster">${coverInner(g, s, 'xl')}</div>` : ''}
+          ${g.poster_url || sceneKey(g) ? html`<div class="cover detail-cover tone-${s.tone} ${g.poster_url ? 'has-poster' : ''}">${coverInner(g, s, 'xl')}</div>` : ''}
           <div class="facts">
             <div class="fact"><div class="k">${t('schedule')}</div><div class="v">${fmtSchedule(g.schedule) || '—'}</div></div>
             <div class="fact"><div class="k">${t('price')}</div><div class="v">${fmtPrice(g.price)} / ${periodLabel(g.price_period)}</div></div>
@@ -177,7 +178,7 @@ on('enroll-submit', async (form) => {
     try {
       await api('/api/student/enroll', { method: 'POST', form: fd });
       enrollRef?.close();
-      toast(t('receipt_sent'), 'success');
+      successSheet({ title: t('receipt_sent_title'), text: t('receipt_sent') });
       go(`/class/${current.id}`);
     } catch (err) { toastError(err); }
   });

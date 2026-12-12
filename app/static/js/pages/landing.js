@@ -4,7 +4,7 @@
 // the pointer) on the right, with floating flags, sparkles and soft peach circles.
 import { api, avatarUrl, coverInner, fmtNumber, fmtSchedule, html, icon, mount, on, periodLabel, raw, subjectInfo } from '../core.js';
 import { LANGS, getLang, subjectName, t } from '../i18n.js';
-import { LANDMARKS, artDefs, cursorIcon, flag, playIcon, sparkle, waveIcon } from './landing-art.js';
+import { LANDMARKS, cursorIcon, flag, playIcon, sparkle, waveIcon } from './landing-art.js';
 import { attachMascot, mascotSvg } from './mascot.js';
 
 const BOT_URL = 'https://t.me/tolkplatformbot';
@@ -158,7 +158,6 @@ export async function render(view, _params, _query, alive) {
   const faq = ['lp_faq_pay', 'lp_faq_where', 'lp_faq_size', 'lp_faq_free', 'lp_faq_teach'];
   mount(view, html`
     <div class="lp">
-      ${artDefs()}
       ${header()}
       ${hero()}
 
@@ -278,7 +277,6 @@ export async function render(view, _params, _query, alive) {
       </footer>
     </div>`);
 
-  loadSerif();
   attachMascot(view.querySelector('.lp-mascot'), alive);
   revealOnScroll(view, alive);
 
@@ -292,16 +290,6 @@ export async function render(view, _params, _query, alive) {
     if (!alive()) return;
     mount(document.getElementById('lp-course-list'), html`<div class="lp-courses-empty">${moreTile()}</div>`);
   }
-}
-
-/** Playfair Display for the hero headline, loaded only when the landing page is shown (CSP allows Google Fonts). */
-function loadSerif() {
-  if (document.getElementById('lp-serif-font')) return;
-  const link = document.createElement('link');
-  link.id = 'lp-serif-font';
-  link.rel = 'stylesheet';
-  link.href = 'https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;800&display=swap';
-  document.head.append(link);
 }
 
 /** Sections drift up into place the first time they enter the screen. */

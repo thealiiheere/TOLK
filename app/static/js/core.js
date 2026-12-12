@@ -1,5 +1,6 @@
 // Core runtime shared by all pages: state, safe HTML templating, API client, router, UI primitives, formatting.
 import { t, getLang, subjectName, translateDays, LANG_LOCALES } from './i18n.js';
+import { FLAG_SVGS, LANG_FLAG, SCENES, sceneKey } from './art.js';
 
 // ---------- storage (can throw in private mode / embedded webviews) ----------
 export const storage = {
@@ -8,6 +9,15 @@ export const storage = {
     try { value == null ? localStorage.removeItem(key) : localStorage.setItem(key, value); } catch { /* ignore */ }
   },
 };
+
+/** Theme the user picked on this device: 'light' | 'dark' | '' (follow Telegram / the system). app.js applies it. */
+export const themePref = () => storage.get('tolk_theme') || '';
+export function setThemePref(value) {
+  storage.set('tolk_theme', value || null);
+  document.dispatchEvent(new Event('tolk:theme'));
+}
+/** The theme on screen right now. */
+export const currentTheme = () => document.documentElement.dataset.theme || 'light';
 
 export const state = {
   user: null,
@@ -374,10 +384,26 @@ export function subjectIcon(info, size = 'md') {
   return html`<span class="code-mark ${size}">${info.code}</span>`;
 }
 
-/** Cover band of a class: the admin's poster image if set, otherwise the subject color + icon. */
+/**
+ * Cover band of a class: the admin's poster if set, else a drawn scene (art.js: the language's landmark, a code
+ * editor or a chalkboard), else the subject tint + letter tile.
+ */
 export function coverInner(group, info, iconSize) {
   if (group.poster_url) return html`<img class="poster" src="${group.poster_url}" alt="" loading="lazy">`;
+  const key = sceneKey(group);
+  if (key) return raw(`<span class="scene">${SCENES[key]}</span>`);
   return subjectIcon(info, iconSize);
+}
+
+/** Round flag of a language class (null for other subjects and languages without a drawn flag). */
+export function langFlag(group) {
+  const code = group.category === 'language' ? LANG_FLAG[group.subject] : null;
+  return code ? raw(`<span class="flag-disc" aria-hidden="true">${FLAG_SVGS[code]}</span>`) : null;
+}
+
+/** Flag for language classes, letter tile for everything else. */
+export function subjectMark(group, info, size = 'sm') {
+  return langFlag(group) || subjectIcon(info, size);
 }
 
 /** Course code chip, e.g. "EN-101". */
@@ -445,6 +471,11 @@ const ICONS = {
   minimize: '<path d="M8 3v3a2 2 0 0 1-2 2H3M21 8h-3a2 2 0 0 1-2-2V3M3 16h3a2 2 0 0 1 2 2v3M16 21v-3a2 2 0 0 1 2-2h3"/>',
   phone: '<rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/>',
   message: '<path d="M4 5h16v11H9l-5 4z"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  moon: '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',
+  home: '<path d="M3 11 12 4l9 7"/><path d="M5 10v10h5v-6h4v6h5V10"/>',
+  help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 0 1 4.9.7c0 1.7-2.4 2.2-2.4 3.8M12 17h.01"/>',
+  card: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h4"/>',
   external: '<path d="M14 4h6v6"/><path d="M20 4 10 14"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
 };
 export function icon(name) {

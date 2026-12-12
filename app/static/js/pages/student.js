@@ -1,18 +1,22 @@
-// Student dashboard: streak, month calendar (dots on class days) with the chosen day's lessons and join links,
-// lessons to rate, my classes, homework, payments.
+// Student dashboard: greeting with the mascot (eyes follow the pointer), next lesson, streak, month calendar (dots on
+// class days) with the chosen day's lessons and join links, lessons to rate, my classes, homework, payments.
+// Home (#/my) is the overview. The sidebar's My courses / My schedule / Payments open focused views of the same data
+// (#/my?s=classes|calendar|payments, renderFocus): only that part, full width, with its own title.
 import {
-  api, avatar, busy, codeBadge, empty, errorBox, fmtDate, fmtDateTime, fmtPrice, fmtSchedule, fmtTime, formData, go, html, icon,
-  loading, mount, on, openLink, openSheet, raw, scheduleParts, state, stars, strikesDots, subjectIcon, subjectInfo, toast, toastError,
+  api, avatar, busy, codeBadge, coverInner, errorBox, fmtDate, fmtDateTime, fmtPrice, fmtSchedule, fmtTime, formData, go, html, icon,
+  loading, mount, on, openLink, openSheet, raw, scheduleParts, state, stars, strikesDots, subjectInfo, subjectMark, toast, toastError,
 } from '../core.js';
 import { scheduleWeekdays, t, weekdayLabels } from '../i18n.js';
-import { lessonRow, paymentStatus } from './components.js';
+import { lessonRow, mascotEmpty, paymentStatus, successSheet } from './components.js';
+import { attachMascot, mascotSvg } from './mascot.js';
 
 const JOIN_EARLY_MIN = 15; // the join button turns green this many minutes before the start
 
 // Filled flame for the streak (trusted, static markup).
 const FLAME = raw(`<svg class="flame" viewBox="0 0 24 24" aria-hidden="true">
-  <path d="M12 2c1 4 6 6.5 6 12a6 6 0 0 1-12 0c0-3 1.5-5 3-6.5.3 2 1.3 3.2 2.5 3.7C11 8.5 10.5 5 12 2z" fill="#38bdf8" stroke="#0c4a6e" stroke-width="1.6" stroke-linejoin="round"/>
-  <path d="M12 21a3 3 0 0 1-3-3c0-1.8 1.4-2.8 2.2-4 .6 1.4 3.8 2 3.8 4a3 3 0 0 1-3 3z" fill="#e0f2fe"/></svg>`);
+  <path d="M12 2c1 4 6 6.5 6 12a6 6 0 0 1-12 0c0-3 1.5-5 3-6.5.3 2 1.3 3.2 2.5 3.7C11 8.5 10.5 5 12 2z" fill="#FF913D" stroke="#C2560C" stroke-width="1.4" stroke-linejoin="round"/>
+  <path d="M12 21a3 3 0 0 1-3-3c0-1.8 1.4-2.8 2.2-4 .6 1.4 3.8 2 3.8 4a3 3 0 0 1-3 3z" fill="#FFE3CC"/></svg>`);
+const FOCUS = { classes: ['nav_my_courses', 'my_courses_sub'], calendar: ['nav_schedule', 'schedule_sub'], payments: ['nav_payments', 'payments_sub'] };
 
 // Calendar state for the page that is open: month shown, selected day, lessons of the month grid.
 let cal = null;
@@ -20,7 +24,7 @@ const pad2 = (n) => String(n).padStart(2, '0');
 const ymd = (d) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
 const dayOf = (key) => { const [y, m, d] = key.split('-').map(Number); return new Date(y, m - 1, d); };
 
-export async function render(view, _params, _query, alive) {
+export async function render(view, _params, query, alive) {
   mount(view, html`<div class="container">${loading()}</div>`);
   let d;
   try {
@@ -40,12 +44,15 @@ export async function render(view, _params, _query, alive) {
     weekdays: Object.fromEntries(d.classes.map((c) => [c.id, scheduleWeekdays(c.schedule)])),
   };
 
+  const want = query.s || '';
+  if (FOCUS[want]) return renderFocus(view, d, want, Boolean(showCalendar));
   mount(view, html`
-    <div class="container stack-lg dash-page">
-      <div class="page-head">
-        <div><h1>${t('hi_name', { name: first })}</h1><p>${t('my_learning_subtitle')}</p></div>
-      </div>
-      ${nothing ? html`<div class="card">${empty('', t('no_classes_yet'), t('no_classes_yet_text'),
+    <div class="container dash-page">
+      <section class="dash-hello">
+        <div class="grow"><h1>${t('hi_name', { name: first })}</h1><p>${t('my_learning_subtitle')}</p></div>
+        <div class="mascot-wrap dash-mascot" title="${t('lp_mascot_hint')}">${mascotSvg(t('lp_mascot_label'))}</div>
+      </section>
+      ${nothing ? html`<div class="card dash-empty" id="my-classes">${mascotEmpty(t('no_classes_yet'), t('no_classes_yet_text'),
         html`<a class="btn btn-primary" href="#/">${t('explore_classes')}</a>`)}</div>` : ''}
       <div class="dash">
         <div class="dash-main stack-lg">
@@ -54,31 +61,72 @@ export async function render(view, _params, _query, alive) {
         <section id="cal-day">${dayPanel()}</section>` : ''}
       ${d.to_rate.length ? html`<section><div class="section-title"><h2>${t('rate_lessons')}</h2></div>
         <div class="grid grid-2">${d.to_rate.map(rateCard)}</div></section>` : ''}
+      ${d.classes.length ? homeworkSection(d) : ''}
       ${d.history.length ? html`<section class="dash-late"><div class="section-title"><h2>${t('past_lessons')}</h2></div>
         <div class="card card-pad list">${d.history.map((l) => html`
           <div class="list-item"><div class="grow"><div class="bold truncate">${l.group_title}</div>
             <div class="tiny muted">${fmtDate(l.starts_at)}${l.topic ? ` · ${l.topic}` : ''}</div></div>
             ${l.my_rating ? stars(l.my_rating) : html`<span class="tiny faint">${t('absent')}</span>`}</div>`)}</div></section>` : ''}
-      ${d.homework.length ? html`<section class="dash-late"><div class="section-title"><h2>${t('homework')}</h2></div>
-        <div class="card card-pad list">${d.homework.slice(0, 8).map((h) => html`
-          <div class="list-item"><div class="grow"><a class="bold truncate" style="display:block" href="${h.link}" target="_blank" rel="noopener">${h.link}</a>
-            <div class="tiny muted">${h.group_title || ''} · ${fmtDate(h.submitted_at)}${h.comment ? ` · ${h.comment}` : ''}</div></div></div>`)}</div></section>` : ''}
         </div>
         <div class="dash-side stack-lg">
       ${showCalendar ? streakCard(d) : ''}
-      ${d.classes.length ? html`<section><div class="section-title"><h2>${t('my_classes')}</h2></div>
-        <div class="grid grid-2 dash-classes">${d.classes.map(classCard)}</div></section>` : ''}
-      ${d.payments.length ? html`<section><div class="section-title"><h2>${t('payments')}</h2></div>
-        <div class="card card-pad list">${d.payments.map((p) => html`
-          <div class="list-item"><div class="grow"><div class="bold truncate">${p.group_title || '—'}</div>
-            <div class="tiny muted">${fmtDate(p.created_at)} · ${fmtPrice(p.amount)}</div>
-            ${p.status === 'rejected' && p.admin_comment ? html`<div class="tiny" style="color:var(--danger)">${p.admin_comment}</div>` : ''}
-            ${p.status === 'pending' ? html`<div class="tiny muted">${t('payment_pending_hint')}</div>` : ''}</div>
-            ${paymentStatus(p.status)}</div>`)}</div></section>` : ''}
+      ${d.classes.length ? html`<section id="my-classes"><div class="section-title"><h2>${t('my_classes')}</h2>
+          <span class="count-pill">${d.classes.length}</span></div>
+        <div class="stack dash-classes">${d.classes.map(classCard)}</div></section>` : ''}
+      ${d.payments.length ? paymentsSection(d) : ''}
         </div>
       </div>
     </div>`);
+  attachMascot(view.querySelector('.dash-mascot'), alive);
   if (showCalendar) loadMonth();
+}
+
+// ---------- focused views: My courses / My schedule / Payments ----------
+function renderFocus(view, d, which, showCalendar) {
+  const [title, sub] = FOCUS[which];
+  const explore = html`<a class="btn btn-primary" href="#/">${t('explore_classes')}</a>`;
+  let body;
+  if (which === 'classes') {
+    body = d.classes.length ? html`
+      <div class="grid grid-2 focus-classes">${d.classes.map(classCard)}</div>
+      ${homeworkSection(d)}`
+      : html`<div class="card">${mascotEmpty(t('no_classes_yet'), t('no_classes_yet_text'), explore)}</div>`;
+  } else if (which === 'calendar') {
+    body = showCalendar ? html`
+      <div class="dash">
+        <div class="dash-main stack-lg">
+          ${nextLessonCard(d)}
+          <section class="card cal-card" id="cal" aria-label="${t('calendar')}">${calendarInner()}</section>
+          <section id="cal-day">${dayPanel()}</section>
+        </div>
+        <div class="dash-side stack-lg">
+          ${streakCard(d)}
+          <section><div class="section-title"><h2>${t('upcoming_lessons')}</h2></div>
+            ${d.upcoming_lessons.length ? html`<div class="stack">${d.upcoming_lessons.map(upcomingRow)}</div>`
+              : html`<div class="card card-pad small muted">${t('no_upcoming')}</div>`}</section>
+        </div>
+      </div>`
+      : html`<div class="card">${mascotEmpty(t('no_classes_yet'), t('no_classes_yet_text'), explore)}</div>`;
+  } else {
+    body = d.payments.length ? paymentsSection(d, false)
+      : html`<div class="card">${mascotEmpty(t('no_payments_yet'), t('no_payments_text'), explore)}</div>`;
+  }
+  mount(view, html`
+    <div class="container dash-page focus-${which}">
+      <div class="page-head"><div><h1>${t(title)}</h1><p class="muted" style="margin-top:6px">${t(sub)}</p></div></div>
+      <div class="stack-lg">${body}</div>
+    </div>`);
+  if (which === 'calendar' && showCalendar) loadMonth();
+}
+
+function paymentsSection(d, withTitle = true) {
+  return html`<section id="my-payments">${withTitle ? html`<div class="section-title"><h2>${t('payments')}</h2></div>` : ''}
+    <div class="card card-pad list">${d.payments.map((p) => html`
+      <div class="list-item"><span class="list-ico">${icon('receipt')}</span><div class="grow"><div class="bold truncate">${p.group_title || '—'}</div>
+        <div class="tiny muted">${fmtDate(p.created_at)} · ${fmtPrice(p.amount)}</div>
+        ${p.status === 'rejected' && p.admin_comment ? html`<div class="tiny" style="color:var(--danger)">${p.admin_comment}</div>` : ''}
+        ${p.status === 'pending' ? html`<div class="tiny muted">${t('payment_pending_hint')}</div>` : ''}</div>
+        ${paymentStatus(p.status)}</div>`)}</div></section>`;
 }
 
 // ---------- next lesson: the first thing an active learner needs ----------
@@ -109,10 +157,11 @@ function streakCard(d) {
     : next ? t('streak_next', { when: `${next.group_title} · ${fmtDateTime(next.starts_at)}` })
       : t('streak_attend_to_start');
   return html`<button type="button" class="streak-card" data-action="streak-open">
-    <span class="streak-flame">${FLAME}</span>
-    <span class="grow"><span class="streak-count">${s.current ? t('streak_days', { n: s.current }) : t('streak_zero_title')}</span>
-      <span class="streak-hint">${hint}</span></span>
-    ${icon('chev-right')}</button>`;
+    <span class="streak-top"><span class="streak-label">${t('streak_label')}</span>${icon('chev-right')}</span>
+    <span class="streak-main"><span class="streak-flame">${FLAME}</span>
+      <span><span class="streak-num">${s.current}</span><span class="streak-unit">${s.current ? t('streak_in_a_row') : t('streak_zero_title')}</span></span></span>
+    ${s.recent.length ? html`<span class="streak-week" aria-hidden="true">${s.recent.map((r) => html`<i class="${r.attended ? 'done' : 'missed'}">${icon(r.attended ? 'check' : 'x')}</i>`)}</span>` : ''}
+    <span class="streak-hint">${hint}</span></button>`;
 }
 
 on('streak-open', () => {
@@ -281,10 +330,11 @@ on('cal-month', (el) => {
 function upcomingRow(l) {
   const startsIn = (new Date(l.starts_at) - Date.now()) / 60000;
   const ready = l.is_live || startsIn <= JOIN_EARLY_MIN;
+  const status = l.is_live ? '' : html`<span class="badge badge-primary">${t('lesson_upcoming')}</span>`;
   const action = l.meet_link
     ? html`<button class="btn ${ready ? 'btn-success' : 'btn-primary'}" data-action="join" data-link="${l.meet_link}">${icon('video')} ${t('join_lesson')}</button>`
     : html`<span class="badge badge-danger">${t('access_closed')}</span>`;
-  return lessonRow(l, { title: l.group_title, actions: action });
+  return lessonRow(l, { title: l.group_title, actions: html`${status}${action}` });
 }
 
 function rateCard(l) {
@@ -305,21 +355,39 @@ function rateCard(l) {
 
 function classCard(c) {
   const s = subjectInfo(c);
+  const tg = c.tutor?.telegram_username?.replace('@', '');
   return html`
-    <div class="card card-pad stack">
-      <div class="row">${subjectIcon(s)}
-        <div class="grow"><a class="bold" href="#/class/${c.id}">${c.title}</a><div class="row-wrap tiny muted" style="gap:6px">${codeBadge(c.code)}<span>${s.label}${c.level ? ` · ${c.level}` : ''}</span></div></div></div>
-      ${c.tutor ? html`<div class="row small">${avatar(c.tutor, 'avatar-sm')}<span class="grow truncate">${c.tutor.full_name}</span>
-        ${c.tutor.telegram_username ? html`<a class="btn btn-ghost btn-sm" href="https://t.me/${c.tutor.telegram_username.replace('@', '')}" target="_blank" rel="noopener">${t('message')}</a>` : ''}</div>` : ''}
-      ${c.schedule ? html`<div class="row small muted">${icon('calendar')}<span>${fmtSchedule(c.schedule)}</span></div>` : ''}
-      <div class="between small"><span class="muted">${t('homework_strikes')}</span>${strikesDots(c.strikes)}</div>
-      ${c.access_revoked ? html`<div class="notice notice-danger small"><span class="ico">⛔</span><div>${t('access_revoked_text', { contact: state.config.support_contact || '' })}</div></div>`
-        : c.strikes > 0 ? html`<div class="notice notice-warning small"><span class="ico">⚠️</span><div>${t('strikes_warning', { n: c.strikes })}</div></div>` : ''}
-      <div class="row-wrap">
-        <button class="btn btn-soft btn-sm" data-action="hw-open" data-id="${c.id}" data-title="${c.title}" ${c.access_revoked ? 'disabled' : ''}>${icon('book')} ${t('submit_homework')}</button>
-        <a class="btn btn-ghost btn-sm" href="#/class/${c.id}">${t('class_page')}</a>
+    <article class="card my-class">
+      <div class="my-class-head">
+        <a class="my-class-thumb cover tone-${s.tone} ${c.poster_url ? 'has-poster' : ''}" href="#/class/${c.id}" tabindex="-1" aria-hidden="true">${coverInner(c, s, 'md')}</a>
+        <div class="grow">
+          <div class="card-kicker">${subjectMark(c, s)}<span class="subj">${s.label}${c.level ? ` · ${c.level}` : ''}</span></div>
+          <a class="my-class-title" href="#/class/${c.id}">${c.title}</a>
+          ${codeBadge(c.code)}
+        </div>
       </div>
-    </div>`;
+      ${c.schedule ? html`<div class="my-class-row">${icon('clock')}<span>${fmtSchedule(c.schedule)}</span></div>` : ''}
+      ${c.tutor ? html`<div class="my-class-row teacher">${avatar(c.tutor, 'avatar-sm')}<span class="grow truncate">${c.tutor.full_name}</span>
+        ${tg ? html`<a class="btn btn-outline btn-sm" href="https://t.me/${tg}" target="_blank" rel="noopener">${icon('message')} ${t('message')}</a>` : ''}</div>` : ''}
+      <div class="my-class-row between"><span class="muted">${t('homework_strikes')}</span>${strikesDots(c.strikes)}</div>
+      ${c.access_revoked ? html`<div class="notice notice-danger small"><div>${t('access_revoked_text', { contact: state.config.support_contact || '' })}</div></div>`
+        : c.strikes > 0 ? html`<div class="notice notice-warning small"><div>${t('strikes_warning', { n: c.strikes })}</div></div>` : ''}
+      <div class="my-class-actions">
+        <button class="btn btn-soft btn-sm" data-action="hw-open" data-id="${c.id}" data-title="${c.title}" ${c.access_revoked ? 'disabled' : ''}>${icon('book')} ${t('submit_homework')}</button>
+        <a class="btn btn-ghost btn-sm" href="#/class/${c.id}">${t('class_page')} ${icon('chev-right')}</a>
+      </div>
+    </article>`;
+}
+
+/** Homework the student has sent (links per class); sending happens from each class card. */
+function homeworkSection(d) {
+  return html`<section class="dash-late" id="my-homework"><div class="section-title"><h2>${t('homework')}</h2></div>
+    <div class="card card-pad list">${d.homework.length ? d.homework.slice(0, 8).map((h) => html`
+      <div class="list-item"><span class="list-ico">${icon('book')}</span>
+        <div class="grow"><a class="bold truncate" style="display:block" href="${h.link}" target="_blank" rel="noopener">${h.link}</a>
+          <div class="tiny muted">${h.group_title || ''} · ${fmtDate(h.submitted_at)}${h.comment ? ` · ${h.comment}` : ''}</div></div>
+        <span class="badge badge-success">${icon('check')} ${t('hw_sent_badge')}</span></div>`)
+      : html`<div class="hw-none"><div class="bold">${t('hw_none')}</div><div class="small muted">${t('hw_none_text')}</div></div>`}</div></section>`;
 }
 
 on('join', (el) => openLink(el.dataset.link));
@@ -359,7 +427,7 @@ on('hw-submit', async (form) => {
     try {
       await api('/api/student/homework', { method: 'POST', body: { group_id: Number(form.dataset.group), ...data } });
       hwSheet?.close();
-      toast(t('homework_sent'), 'success');
+      successSheet({ title: t('homework_sent'), text: t('homework_sent_text') });
       go('/my');
     } catch (err) { toastError(err); }
   });
