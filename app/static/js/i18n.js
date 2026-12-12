@@ -496,6 +496,7 @@ const D = {
 
   // teacher dashboard
   teaching: ['Darslarim', 'Преподавание', 'Teaching'],
+  teacher_rating: ["O'qituvchi reytingi", 'Рейтинг преподавателя', 'Teacher rating'],
   teaching_subtitle: ["Darslarni rejalashtiring, davomatni belgilang va baholarni ko'ring", 'Планируйте уроки, отмечайте посещаемость и смотрите оценки', 'Schedule lessons, mark attendance and see your ratings'],
   application_pending: ['Arizangiz tekshirilmoqda', 'Ваша заявка на рассмотрении', 'Your application is under review'],
   application_pending_text: ["Administrator profilingizni tasdiqlagach, sizga guruhlar biriktiriladi. Telegram orqali xabar olasiz.", 'После одобрения администратор назначит вам группы. Вы получите сообщение в Telegram.', "Once approved, the admin will assign classes to you. You'll get a Telegram message."],

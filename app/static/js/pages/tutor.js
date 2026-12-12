@@ -1,12 +1,14 @@
-// Teacher dashboard: schedule lessons (a NEW meeting link every lesson), complete lessons, students, ratings.
+// Teacher dashboard: greeting + numbers, classes (schedule lessons with a NEW meeting link every lesson, complete
+// lessons, students), ratings and reviews, certificates. Same "Warm" look as My learning (student.js).
 import {
-  api, avatar, busy, codeBadge, confirmSheet, empty, errorBox, fmtDate, fmtSchedule, formData, go, html, icon, loading, mount,
-  on, openLink, openSheet, state, stars, strikesDots, subjectIcon, subjectInfo, toLocalInput, toast, toastError,
+  api, avatar, busy, codeBadge, confirmSheet, coverInner, errorBox, fmtDate, fmtSchedule, formData, go, html, icon, loading, mount,
+  on, openLink, openSheet, state, stars, strikesDots, subjectInfo, subjectMark, toLocalInput, toast, toastError,
 } from '../core.js';
 import { t } from '../i18n.js';
 import {
-  certificatesError, certificatesField, documentList, lessonRow, ratingSummary, reviewList,
+  certificatesError, certificatesField, documentList, lessonRow, mascotEmpty, ratingSummary, reviewList,
 } from './components.js';
+import { attachMascot, mascotSvg } from './mascot.js';
 
 let dash = null;
 let sheetRef = null;
@@ -23,49 +25,70 @@ export async function render(view, _params, _query, alive) {
   const d = dash;
   if (d.tutor_status !== 'approved') {
     const rejected = d.tutor_status === 'rejected';
-    mount(view, html`<div class="container stack-lg" style="max-width:640px">
-      <div class="card">${empty(rejected ? '🙁' : '⏳',
+    mount(view, html`<div class="container stack-lg" style="max-width:680px">
+      <div class="page-head"><div><h1>${t('teaching')}</h1></div></div>
+      <div class="card">${mascotEmpty(
         rejected ? t('application_rejected') : t('application_pending'),
         rejected ? t('application_rejected_text', { contact: state.config.support_contact || '' }) : t('application_pending_text'),
         html`<a class="btn btn-outline" href="#/profile">${t('edit_profile')}</a>`)}</div>
-      ${rejected && d.tutor_review_note ? html`<div class="notice notice-danger"><span class="ico">💬</span>
+      ${rejected && d.tutor_review_note ? html`<div class="notice notice-danger">
         <div><b>${t('rejection_reason')}:</b> ${d.tutor_review_note}</div></div>` : ''}
       ${documentsCard(d.documents, rejected ? t('reapply_with_docs') : t('upload_more_docs'), rejected)}
     </div>`);
     return;
   }
   const toComplete = d.groups.reduce((n, g) => n + g.to_complete.length, 0);
+  const upcoming = d.groups.reduce((n, g) => n + g.upcoming_lessons.length, 0);
+  const enrolled = d.groups.reduce((n, g) => n + g.enrolled, 0);
+  const seats = d.groups.reduce((n, g) => n + g.max_students, 0);
+  const first = state.user.full_name.split(' ')[0];
   mount(view, html`
-    <div class="container stack-lg">
-      <div class="page-head">
-        <div><h1>${t('teaching')}</h1><p>${t('teaching_subtitle')}</p></div>
-        <div class="card card-pad row" style="padding:12px 16px">
-          <span style="font-size:26px;font-weight:700">${d.ratings_count ? d.rating.toFixed(1) : '—'}</span>
-          <div>${stars(d.rating || 0)}<div class="tiny muted">${t('ratings_count', { n: d.ratings_count })}</div></div>
+    <div class="container dash-page teach-page">
+      <section class="dash-hello">
+        <div class="grow"><h1>${t('hi_name', { name: first })}</h1><p>${t('teaching_subtitle')}</p></div>
+        <div class="mascot-wrap dash-mascot" title="${t('lp_mascot_hint')}">${mascotSvg(t('lp_mascot_label'))}</div>
+      </section>
+      <div class="teach-stats">
+        <div class="card teach-stat rating-stat">
+          <span class="k">${t('teacher_rating')}</span>
+          <span class="v">${d.ratings_count ? d.rating.toFixed(1) : '—'}</span>
+          <span class="s">${stars(d.rating || 0)} ${t('ratings_count', { n: d.ratings_count })}</span>
+        </div>
+        <div class="card teach-stat"><span class="ico">${icon('board')}</span><span class="k">${t('classes')}</span><span class="v">${d.groups.length}</span></div>
+        <div class="card teach-stat"><span class="ico">${icon('users')}</span><span class="k">${t('students')}</span><span class="v">${enrolled}<small> / ${seats}</small></span></div>
+        <div class="card teach-stat"><span class="ico">${icon('calendar')}</span><span class="k">${t('upcoming_lessons')}</span><span class="v">${upcoming}</span></div>
+      </div>
+      ${toComplete ? html`<div class="notice notice-warning teach-alert">${icon('check')}<div>${t('lessons_to_complete', { n: toComplete })}</div></div>` : ''}
+      <div class="dash">
+        <div class="dash-main stack-lg">
+          <section><div class="section-title"><h2>${t('my_classes')}</h2><span class="count-pill">${d.groups.length}</span></div>
+            <div class="notice notice-info small" style="margin-bottom:14px">${icon('video')}<div>${t('new_link_rule')}</div></div>
+            <div class="stack-lg">${d.groups.length ? d.groups.map(groupCard)
+              : html`<div class="card">${mascotEmpty(t('no_groups_assigned'), t('no_groups_assigned_text'))}</div>`}</div>
+          </section>
+        </div>
+        <div class="dash-side stack-lg">
+          <section><div class="section-title"><h2>${t('student_reviews')}</h2></div>
+            <div class="card card-pad">
+              ${ratingSummary(d.rating || 0, d.ratings_count, d.rating_breakdown)}
+              <div class="divider"></div>
+              ${reviewList(d.reviews)}
+            </div></section>
+          ${documentsCard(d.documents, t('upload_more_docs'), false)}
         </div>
       </div>
-      ${toComplete ? html`<div class="notice notice-warning"><span class="ico">📝</span><div>${t('lessons_to_complete', { n: toComplete })}</div></div>` : ''}
-      <div class="notice notice-info small"><span class="ico">🔗</span><div>${t('new_link_rule')}</div></div>
-      ${d.groups.length ? d.groups.map(groupCard) : html`<div class="card">${empty('📚', t('no_groups_assigned'), t('no_groups_assigned_text'))}</div>`}
-      <div class="card card-pad">
-        <h3 style="margin-bottom:14px">${t('student_reviews')}</h3>
-        ${ratingSummary(d.rating || 0, d.ratings_count, d.rating_breakdown)}
-        <div class="divider"></div>
-        ${reviewList(d.reviews)}
-      </div>
-      ${documentsCard(d.documents, t('upload_more_docs'), false)}
     </div>`);
+  attachMascot(view.querySelector('.dash-mascot'), alive);
 }
 
 function documentsCard(docs, buttonLabel, open) {
-  return html`<div class="card card-pad stack">
-    <h3>${t('my_certificates')}</h3>
+  return html`<section><div class="section-title"><h2>${t('my_certificates')}</h2></div><div class="card card-pad stack">
     ${documentList(docs)}
-    <details ${open ? 'open' : ''}><summary class="small bold" style="cursor:pointer;color:var(--primary)">${icon('plus')} ${buttonLabel}</summary>
+    <details class="docs-more" ${open ? 'open' : ''}><summary class="small bold">${icon('plus')} ${buttonLabel}</summary>
       <form class="stack mt" data-submit="docs-upload">${certificatesField()}
         <button class="btn btn-primary" type="submit">${buttonLabel}</button></form>
     </details>
-  </div>`;
+  </div></section>`;
 }
 
 on('docs-upload', async (form) => {
@@ -87,26 +110,34 @@ on('docs-upload', async (form) => {
 
 function groupCard(g) {
   const s = subjectInfo(g);
+  const full = g.enrolled >= g.max_students;
   return html`
-    <section class="card">
-      <div class="card-head">
-        <div class="row grow">${subjectIcon(s)}
-          <div class="grow"><h3 class="truncate">${g.title}</h3><div class="row-wrap tiny muted" style="gap:6px">${codeBadge(g.code)}<span>${s.label}${g.schedule ? ` · ${fmtSchedule(g.schedule)}` : ''}</span></div></div></div>
-        <button class="btn btn-outline btn-sm" data-action="students-open" data-id="${g.id}">${icon('users')} ${g.enrolled}/${g.max_students}</button>
+    <section class="card teach-class">
+      <div class="teach-class-head">
+        <a class="my-class-thumb cover tone-${s.tone} ${g.poster_url ? 'has-poster' : ''}" href="#/class/${g.id}" tabindex="-1" aria-hidden="true">${coverInner(g, s, 'md')}</a>
+        <div class="grow">
+          <div class="card-kicker">${subjectMark(g, s)}<span class="subj">${s.label}${g.level ? ` · ${g.level}` : ''}</span>${codeBadge(g.code)}</div>
+          <a class="my-class-title" href="#/class/${g.id}">${g.title}</a>
+          ${g.schedule ? html`<div class="my-class-row muted">${icon('clock')}<span>${fmtSchedule(g.schedule)}</span></div>` : ''}
+        </div>
+        <button class="btn btn-outline btn-sm students-btn ${full ? 'is-full' : ''}" data-action="students-open" data-id="${g.id}" aria-label="${t('students')}">${icon('users')} ${g.enrolled}/${g.max_students}</button>
       </div>
-      <div class="card-body stack">
+      <div class="teach-class-body stack">
         ${g.to_complete.map((l) => lessonRow(l, {
-          sub: html`<div class="tiny" style="color:var(--warning);margin-top:4px">${t('needs_completion')}</div>`,
-          actions: html`<button class="btn btn-accent btn-sm" data-action="journal-open" data-group="${g.id}" data-lesson="${l.id}">${icon('check')} ${t('complete_lesson')}</button>`,
+          sub: html`<div class="tiny" style="color:var(--warning);margin-top:4px;font-weight:600">${t('needs_completion')}</div>`,
+          actions: html`<button class="btn btn-primary btn-sm" data-action="journal-open" data-group="${g.id}" data-lesson="${l.id}">${icon('check')} ${t('complete_lesson')}</button>`,
         }))}
         ${g.upcoming_lessons.length ? g.upcoming_lessons.map((l) => lessonRow(l, {
           actions: html`
             <button class="btn btn-soft btn-sm" data-action="open-link" data-link="${l.meet_link}">${icon('video')} ${t('start')}</button>
             <button class="btn btn-ghost btn-sm btn-icon" data-action="lesson-edit" data-group="${g.id}" data-lesson="${l.id}" aria-label="${t('edit')}">${icon('edit')}</button>
             <button class="btn btn-ghost btn-sm btn-icon" data-action="lesson-cancel" data-lesson="${l.id}" aria-label="${t('cancel_lesson')}">${icon('trash')}</button>`,
-        })) : html`<div class="notice notice-warning small"><span class="ico">📅</span><div><b>${t('no_next_lesson')}</b><br>${t('no_next_lesson_text')}</div></div>`}
-        <div><button class="btn ${g.upcoming_lessons.length ? 'btn-outline' : 'btn-primary'}" data-action="lesson-new" data-group="${g.id}">${icon('plus')} ${t('schedule_lesson')}</button></div>
-        ${g.completed_lessons.length ? html`<details><summary class="small muted" style="cursor:pointer">${t('recent_lessons')}</summary>
+        })) : html`<div class="teach-empty-lesson">${icon('calendar')}<div><b>${t('no_next_lesson')}</b><div class="small muted">${t('no_next_lesson_text')}</div></div></div>`}
+        <div class="teach-class-actions">
+          <button class="btn ${g.upcoming_lessons.length ? 'btn-outline' : 'btn-primary'}" data-action="lesson-new" data-group="${g.id}">${icon('plus')} ${t('schedule_lesson')}</button>
+          <a class="btn btn-ghost btn-sm" href="#/class/${g.id}">${t('class_page')} ${icon('chev-right')}</a>
+        </div>
+        ${g.completed_lessons.length ? html`<details class="teach-history"><summary class="small bold">${t('recent_lessons')} <span class="count-pill">${g.completed_lessons.length}</span></summary>
           <div class="list mt">${g.completed_lessons.map((l) => html`<div class="list-item small"><span class="grow">${fmtDate(l.starts_at)}${l.topic ? ` · ${l.topic}` : ''}</span>
             ${l.avg_rating ? html`<span class="rating">${stars(l.avg_rating)} ${l.avg_rating.toFixed(1)}</span>` : html`<span class="tiny faint">${t('no_ratings_yet')}</span>`}</div>`)}</div></details>` : ''}
       </div>
@@ -129,7 +160,7 @@ function lessonSheet(group, lesson = null, intro = '') {
   sheetRef = openSheet({
     title: lesson ? t('edit_lesson') : t('schedule_lesson'),
     body: html`<form class="stack" data-submit="lesson-save" data-group="${group.id}" data-lesson="${lesson?.id || ''}">
-      ${intro ? html`<div class="notice notice-success small"><span class="ico">✅</span><div>${intro}</div></div>` : ''}
+      ${intro ? html`<div class="notice notice-success small">${icon('check')}<div>${intro}</div></div>` : ''}
       <div class="bold">${group.title}</div>
       <div class="form-grid">
         <label class="field"><span>${t('date_time')}</span><input class="input" type="datetime-local" name="starts_at" required
@@ -208,9 +239,9 @@ on('journal-open', async (el) => {
             <button type="button" class="active" data-action="seg" data-v="1">${t('present')}</button>
             <button type="button" data-action="seg" data-v="0">${t('absent')}</button></div>
           <div class="seg" data-field="hw_status">
-            <button type="button" data-action="seg" data-v="done">👍 ${t('hw_done')}</button>
+            <button type="button" data-action="seg" data-v="done">${icon('check')} ${t('hw_done')}</button>
             <button type="button" class="active" data-action="seg" data-v="none">—</button>
-            <button type="button" data-action="seg" data-v="strike">❌ ${t('hw_strike')}</button></div>
+            <button type="button" data-action="seg" data-v="strike">${icon('x')} ${t('hw_strike')}</button></div>
         </div>`) : html`<p class="muted mt">${t('no_students_yet')}</p>`}
       <p class="tiny faint mt">${t('journal_hint')}</p>
       <button class="btn btn-primary btn-lg btn-block mt" type="submit">${t('save_and_complete')}</button>
@@ -253,11 +284,11 @@ on('students-open', async (el) => {
       <div class="list-item">${avatar(s)}
         <div class="grow"><div class="bold">${s.full_name}</div>
           <div class="row-wrap tiny muted">${s.telegram_username ? html`<a href="https://t.me/${s.telegram_username.replace('@', '')}" target="_blank" rel="noopener">${s.telegram_username}</a>` : ''}
-            ${s.latest_homework ? html`<a href="${s.latest_homework.link}" target="_blank" rel="noopener">📎 ${t('latest_homework')} (${fmtDate(s.latest_homework.submitted_at)})</a>` : html`<span>${t('no_homework_yet')}</span>`}</div></div>
+            ${s.latest_homework ? html`<a href="${s.latest_homework.link}" target="_blank" rel="noopener">${icon('book')} ${t('latest_homework')} (${fmtDate(s.latest_homework.submitted_at)})</a>` : html`<span>${t('no_homework_yet')}</span>`}</div></div>
         <div class="row" style="gap:4px">${strikesDots(s.strikes)}
           <button class="btn btn-ghost btn-sm btn-icon" data-action="strike" data-group="${groupId}" data-student="${s.id}" data-op="remove" aria-label="−1">−</button>
           <button class="btn btn-ghost btn-sm btn-icon" data-action="strike" data-group="${groupId}" data-student="${s.id}" data-op="add" aria-label="+1">+</button></div>
-      </div>`)}</div>` : empty('👥', t('no_students_yet')),
+      </div>`)}</div>` : html`<p class="muted" style="text-align:center;padding:12px 0">${t('no_students_yet')}</p>`,
   });
 });
 on('strike', async (el) => {

@@ -1149,6 +1149,51 @@ a.ov-pay-row:hover { background: var(--surface-2); text-decoration: none; }
 .dash { display: grid; gap: 24px; grid-template-columns: minmax(0, 1fr); }
 .dash-main, .dash-side { min-width: 0; }
 .dash section[id] { scroll-margin-top: calc(var(--appbar-h) + var(--safe-top) + 16px); }
+/* ---------- Teaching (pages/tutor.js): numbers, class cards with their lessons ---------- */
+.teach-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 20px; }
+@media (max-width: 759.98px) {
+  .teach-stat:not(.rating-stat) { padding: 12px; }
+  .teach-stat:not(.rating-stat) .ico { display: none; }
+  .teach-stat:not(.rating-stat) .v { font-size: 26px; }
+}
+@media (min-width: 760px) { .teach-stats { grid-template-columns: 1.3fr repeat(3, minmax(0, 1fr)); } }
+.teach-stat { position: relative; display: flex; flex-direction: column; gap: 4px; padding: 16px 18px; border-radius: var(--radius-lg); }
+.teach-stat .k { font-size: 12.5px; font-weight: 700; color: var(--muted); }
+.teach-stat .v { font-family: var(--font-serif); font-size: 32px; font-weight: 700; line-height: 1.05; font-variant-numeric: tabular-nums; }
+.teach-stat .v small { font-family: var(--font); font-size: 14px; font-weight: 600; color: var(--muted); }
+.teach-stat .s { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
+.teach-stat .ico { position: absolute; top: 14px; right: 14px; width: 34px; height: 34px; border-radius: 12px; display: grid; place-items: center; background: var(--primary-soft); color: var(--primary); }
+.teach-stat .ico svg { width: 18px; height: 18px; }
+.rating-stat { grid-column: 1 / -1; border-color: color-mix(in srgb, var(--primary) 22%, var(--border));
+  background: radial-gradient(240px 140px at 100% 0%, rgba(255, 145, 61, .24), transparent 70%), linear-gradient(160deg, var(--surface), var(--primary-soft)); }
+.rating-stat .k { color: var(--primary-text); }
+@media (min-width: 760px) { .rating-stat { grid-column: auto; } }
+.teach-alert, .notice > svg { align-items: flex-start; }
+.notice > svg { width: 18px; height: 18px; flex: none; margin-top: 1px; color: var(--primary); }
+.notice-warning > svg { color: var(--warning); }
+.notice-success > svg { color: var(--success); }
+.teach-alert { margin-bottom: 20px; }
+.journal-row .seg button svg, .list-item a svg { width: 14px; height: 14px; vertical-align: -2px; }
+.teach-class { border-radius: var(--radius-lg); overflow: hidden; }
+.teach-class-head { display: flex; gap: 14px; align-items: flex-start; padding: 16px; border-bottom: 1px solid var(--border); }
+.teach-class-head .card-kicker { font-size: 12.5px; color: var(--muted); }
+.teach-class-head .card-kicker .flag-disc { width: 20px; height: 20px; }
+.teach-class-head .my-class-title { font-size: 17px; margin: 4px 0 4px; }
+.teach-class-head .my-class-row { font-size: 13px; }
+.students-btn { flex: none; }
+.students-btn.is-full { border-color: color-mix(in srgb, var(--success) 45%, var(--border)); color: var(--success); }
+.teach-class-body { padding: 16px; }
+.teach-class-body .lesson { box-shadow: none; background: var(--surface-2); border-color: transparent; }
+.teach-empty-lesson { display: flex; gap: 12px; align-items: flex-start; padding: 14px; border-radius: var(--radius); border: 1px dashed color-mix(in srgb, var(--warning) 45%, var(--border)); background: var(--warning-soft); }
+.teach-empty-lesson > svg { width: 20px; height: 20px; flex: none; color: var(--warning); margin-top: 1px; }
+.teach-class-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.teach-class-actions .btn-ghost { margin-left: auto; }
+.teach-history summary, .docs-more summary { cursor: pointer; display: inline-flex; align-items: center; gap: 6px; color: var(--primary-text); list-style: none; }
+.teach-history summary::-webkit-details-marker, .docs-more summary::-webkit-details-marker { display: none; }
+.teach-history summary { color: var(--muted); }
+.docs-more summary svg { width: 16px; height: 16px; }
+@media (max-width: 479.98px) { .teach-class-head { flex-wrap: wrap; } .teach-class-head .my-class-thumb { width: 60px; height: 60px; } }
+
 /* focused views (sidebar: My courses / My schedule / Payments) */
 .dash-page.focus-classes { max-width: 1180px; }
 .dash-page.focus-payments { max-width: 820px; }

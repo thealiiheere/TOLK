@@ -258,7 +258,9 @@ docker-compose.yml  alternative Docker deployment (caddy + web + bot + db) — N
   updates meta theme-color). **Covers** (`coverInner`): the poster if uploaded, else a drawn scene from art.js
   (language landmark, code editor, chalkboard; dimmed in dark), else a light tint of `.tone-0…5` with the letter tile;
   class cards put the level on the cover (`.cover-badge`) and a flag (`subjectMark`) before the subject. **Mascot**
-  (mascot.js, `.mascot-wrap` + `attachMascot`) only in the greeting, empty states and success sheets. Motion is
+  (mascot.js, `.mascot-wrap` + `attachMascot`) only in the greetings (My learning, Teaching), empty states and success
+  sheets. Teaching (`#/teach`, tutor.js) mirrors My learning: greeting, number tiles (rating, classes, students /
+  seats, upcoming lessons), class cards with cover + their lessons on the left, reviews + certificates on the right. Motion is
   subtle (hover lift, press scale) and `prefers-reduced-motion` stops the idle bobbing/flicker. Badges stay neutral;
   colour only for state. Reuse the tokens; never hard-code colors except tones, flags and scenes. Google Fonts —
   CSP allows only `fonts.googleapis.com` (style) and `fonts.gstatic.com` (font) for that.
