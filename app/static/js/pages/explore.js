@@ -1,5 +1,5 @@
 // Explore / catalog page with filters (category, subjects, price range, teacher rating, free seats) and sorting.
-import { apiFresh, empty, errorBox, fmtNumber, html, icon, loading, mount, on, openSheet, state } from '../core.js';
+import { apiFresh, currentRoute, empty, errorBox, fmtNumber, html, icon, loading, mount, on, openSheet, state } from '../core.js';
 import { subjectName, t } from '../i18n.js';
 import { classGrid } from './components.js';
 
@@ -162,7 +162,7 @@ function updateFill(range) {
 async function loadResults() {
   const box = document.getElementById('results');
   if (!box) return;
-  history.replaceState(null, '', `#/${queryString() ? `?${queryString()}` : ''}`);
+  history.replaceState(null, '', `#${currentRoute().path}${queryString() ? `?${queryString()}` : ''}`); // #/ or #/classes
   try {
     const query = {
       category: f.cat, subjects: f.s.join(','), price_min: f.min, price_max: f.max,

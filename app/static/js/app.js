@@ -8,10 +8,13 @@ import * as account from './pages/account.js';
 import * as catalog from './pages/class.js';
 import * as admin from './pages/admin.js';
 import * as explore from './pages/explore.js';
+import * as landing from './pages/landing.js';
 import * as student from './pages/student.js';
 import * as tutor from './pages/tutor.js';
 
-route('/', explore.render, { tab: 'explore' });
+// guests get the landing page at #/ and browse the catalog at #/classes; signed-in users get the catalog at #/
+route('/', (...args) => (state.user ? explore.render : landing.render)(...args), { tab: 'explore', landing: true });
+route('/classes', explore.render, { tab: 'explore' });
 route('/class/:id', catalog.renderClass, { tab: 'explore', back: true });
 route('/teacher/:id', catalog.renderTeacher, { tab: 'explore', back: true });
 route('/login', account.renderLogin, { tab: 'login', guest: true });
@@ -81,7 +84,7 @@ async function restoreSession() {
 // ---------- shell ----------
 function navItems() {
   const u = state.user;
-  const items = [{ tab: 'explore', href: '#/', icon: 'compass', label: t('nav_explore') }];
+  const items = [{ tab: 'explore', href: u ? '#/' : '#/classes', icon: 'compass', label: t('nav_explore') }];
   if (!u) items.push({ tab: 'login', href: '#/login', icon: 'login', label: t('nav_sign_in'), mobileOnly: true });
   else if (u.onboarded && u.role === 'student') items.push({ tab: 'my', href: '#/my', icon: 'book', label: t('nav_my_learning') });
   else if (u.onboarded && u.role === 'tutor') {
@@ -164,6 +167,8 @@ async function renderRoute() {
   if (r.guest && u) return go(homeFor(u));
 
   document.querySelectorAll('details.dropdown[open]').forEach((d) => { d.open = false; });
+  // the landing page draws its own header and footer: hide the app shell (app.css body.landing-mode)
+  document.body.classList.toggle('landing-mode', Boolean(r.landing && !u));
   renderShell(r.tab);
   if (state.tg?.BackButton) {
     try { (r.back ? state.tg.BackButton.show() : state.tg.BackButton.hide()); } catch { /* ignore */ }

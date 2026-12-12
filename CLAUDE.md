@@ -92,7 +92,7 @@ app/
     js/i18n.js   UI dictionary: key → [uz, ru, en]; t(key, {params}); language names for class subjects
     js/app.js    boot (Telegram init, theme, session restore), routes table; shell = top bar + bottom tab bar on
                  phones, one left sidebar from 960 px (renderSidenav: pages, admin sections, language, user -> Profile)
-    js/pages/    explore.js (catalog+filters), class.js (class page, teacher page, enroll sheet),
+    js/pages/    landing.js (guest landing at #/), explore.js (catalog+filters), class.js (class page, teacher page, enroll sheet),
                  account.js (login, onboarding, profile), student.js, tutor.js, admin.js,
                  components.js (class cards, reviews, lesson rows, certificatesField/certificatesError/documentList)
 alembic/versions/   0001_initial_schema, 0002_tutor_documents, 0003_course_code (data migration: backfills codes),
@@ -107,6 +107,12 @@ docker-compose.yml  alternative Docker deployment (caddy + web + bot + db) — N
 
 - **Catalog visibility**: group `is_published` AND has a tutor with `tutor_status="approved"` and not blocked
   (`catalog._public_groups`).
+- **Landing page** (`#/` for guests, pages/landing.js): own header/footer (app.js sets `body.landing-mode`, which
+  hides the app bar, sidebar and tab bar), warm white + the logo's orange (`--lp-*` tokens, dark variant too), the
+  TOLK wordmark drawn inline by `logo()` (T, speech-bubble O with a smile, l, K). Courses, prices, seats and the
+  "from" price come live from `/api/catalog/groups` (never hard-code them); facts are product truths, no invented
+  stats or testimonials. Every CTA goes to `#/login` (Telegram sign-in). Signed-in users get the catalog at `#/`;
+  guests browse it at `#/classes` (explore.js keeps whichever path it was opened on).
 - **Catalog page**: guests get a one-line headline + 3-step "how it works" row; signed-in users just "Classes" +
   search. Class card = subject · level · code, title, teacher + rating, schedule, group size, price + seats left.
 - **Catalog search** (`q`): case-insensitive substring over course code, title, subject, description, teacher name.
