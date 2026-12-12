@@ -43,14 +43,16 @@ if settings.origins_list:
 app.add_middleware(GZipMiddleware, minimum_size=1024)
 
 # The Mini App runs inside Telegram's iframe (web.telegram.org), so framing is allowed for Telegram only.
+# Cloudflare (proxy in front of tolkedu.com) injects its Web Analytics beacon: script from static.cloudflareinsights.com,
+# reports to cloudflareinsights.com.
 CSP = "; ".join([
     "default-src 'self'",
-    "script-src 'self' https://telegram.org",
+    "script-src 'self' https://telegram.org https://static.cloudflareinsights.com",
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "font-src 'self' https://fonts.gstatic.com",
     "img-src 'self' data: blob: https://t.me https://*.telegram.org https://*.telesco.pe",
     "frame-src https://oauth.telegram.org",
-    "connect-src 'self'",
+    "connect-src 'self' https://cloudflareinsights.com",
     "object-src 'none'",
     "base-uri 'self'",
     "frame-ancestors 'self' https://web.telegram.org https://*.telegram.org",
