@@ -876,6 +876,40 @@ def test_admin_removes_teacher_access(client, fresh_db):
     assert admin.post(f"/api/admin/users/{student.user['id']}/remove-teacher").status_code == 404
 
 
+def test_admin_makes_a_user_a_teacher(client, fresh_db):
+    admin = make_admin(client)
+    student = make_student(client)
+    sid = student.user["id"]
+    # a student only: no teacher pages yet
+    assert student.get("/api/tutor/dashboard").status_code == 403
+    assert student.post(f"/api/admin/users/{sid}/make-teacher").status_code == 403  # admins only
+
+    assert admin.post(f"/api/admin/users/{sid}/make-teacher").status_code == 200
+    me = student.get("/api/auth/me").json()
+    assert me["role"] == "tutor" and me["tutor_status"] == "approved"
+    assert student.get("/api/tutor/dashboard").status_code == 200
+    assert student.get("/api/student/dashboard").status_code == 200  # may still study
+    # approved without documents, and can be given a class right away
+    assert any(x["id"] == sid and x["documents"] == [] for x in admin.get("/api/admin/tutors").json())
+    assert make_group(admin, sid)
+
+    res = admin.post(f"/api/admin/users/{sid}/make-teacher")
+    assert res.status_code == 409 and res.json()["code"] == "user_already_teacher"
+    res = admin.post(f"/api/admin/users/{admin.user['id']}/make-teacher")
+    assert res.status_code == 409 and res.json()["code"] == "admin_cannot_teach"
+    assert admin.post("/api/admin/users/999999/make-teacher").status_code == 404
+
+    # a pending applicant is approved directly; a blocked user is refused
+    applicant = make_student(client, tg_id=3001, name="Applicant")
+    assert _apply_to_teach(applicant).json()["tutor_status"] == "pending"
+    assert admin.post(f"/api/admin/users/{applicant.user['id']}/make-teacher").status_code == 200
+    assert applicant.get("/api/auth/me").json()["tutor_status"] == "approved"
+    blocked = make_student(client, tg_id=3002, name="Blocked")
+    admin.post(f"/api/admin/users/{blocked.user['id']}/block", json={"is_blocked": True})
+    res = admin.post(f"/api/admin/users/{blocked.user['id']}/make-teacher")
+    assert res.status_code == 409 and res.json()["code"] == "user_is_blocked"
+
+
 # ---------- admin overview ----------
 
 def test_period_bounds_follow_the_admins_calendar():

@@ -407,6 +407,25 @@ def block_user(user_id: int, body: BlockIn, admin: User = Depends(require_admin)
     return {"ok": True}
 
 
+@router.post("/users/{user_id}/make-teacher")
+def make_teacher(user_id: int, background: BackgroundTasks, _: User = Depends(require_admin), db: DbSession = Depends(get_db)):
+    """The admin adds a teacher by hand: a student (or a teacher still pending / rejected) becomes an approved teacher
+    at once. The admin vouches for them, so no certificate is needed; their own enrollments stay."""
+    user = db.get(User, user_id)
+    if user is None or not user.onboarded:
+        raise ApiError("user_not_found", 404)
+    if user.role == "admin":
+        raise ApiError("admin_cannot_teach", 409)
+    if user.is_blocked:
+        raise ApiError("user_is_blocked", 409)
+    if user.role == "tutor" and user.tutor_status == "approved":
+        raise ApiError("user_already_teacher", 409)
+    user.role, user.tutor_status, user.tutor_review_note = "tutor", "approved", ""
+    db.commit()
+    background.add_task(notify, _recipient(user), "n_tutor_added")
+    return {"ok": True}
+
+
 @router.post("/users/{user_id}/remove-teacher")
 def remove_teacher(user_id: int, background: BackgroundTasks, _: User = Depends(require_admin), db: DbSession = Depends(get_db)):
     """Turn a teacher (any status) back into a plain student; their own enrollments stay. They may apply again."""

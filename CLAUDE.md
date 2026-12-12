@@ -80,7 +80,7 @@ app/
     admin.py     /api/admin: stats, overview (?period=day|week|month|year&back=N&tz=offset), lessons (?start&end,
                  ≤ 45 days, calendar), payments (+receipt_url, review), groups CRUD (+students add/remove,
                  +poster POST multipart / DELETE),
-                 tutors (+decision with comment, documents[].url), users (+block, +remove-teacher),
+                 tutors (+decision with comment, documents[].url), users (+block, +make-teacher, +remove-teacher),
                  violations, strikes
     files.py     /api/files/{certificate|receipt}/{id}?exp&sig: private file through a signed link (403
                  file_link_expired), inline, no-store, CSP frame-ancestors 'none' only (lets the browser's PDF viewer run)
@@ -160,7 +160,11 @@ docker-compose.yml  alternative Docker deployment (caddy + web + bot + db) — N
   teacher via `POST /api/auth/teacher-application` (same rules as teacher sign-up: subjects, bio ≥ 20, ≥ 1 certificate
   → pending; their enrollments stay) from the Profile page. Admin "Remove teacher access"
   (`POST /api/admin/users/{id}/remove-teacher`) turns a teacher back into a student (refused with `tutor_has_classes`
-  while they teach any class; documents are kept; they may apply again). The admin "Students" count = students +
+  while they teach any class; documents are kept; they may apply again). Admin "Add teacher" (Teachers page button →
+  searchable sheet of users, or "Make teacher" in the Users list; `POST /api/admin/users/{id}/make-teacher`) makes a
+  student, or a pending / rejected teacher, an approved teacher at once without certificates (the admin vouches;
+  refused for admins `admin_cannot_teach`, blocked users `user_is_blocked`, approved teachers `user_already_teacher`;
+  notifies `n_tutor_added`). The admin "Students" count = students +
   teachers enrolled somewhere. Signing out never changes the role: the account is tied to the Telegram ID.
 - **Admin overview** (`#/admin`, pages/admin.js `overview`): period switch Day / Week / Month / Year + ‹ › (`back`),
   four KPI cards (revenue = approved payments by `reviewed_at`, active users = distinct `UserActivity.seen_at`,

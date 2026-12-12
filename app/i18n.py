@@ -202,6 +202,21 @@ MESSAGES: dict[str, dict[str, str]] = {
         "ru": "Нельзя заблокировать администратора",
         "en": "Administrators can't be blocked",
     },
+    "admin_cannot_teach": {
+        "uz": "Administratorni o'qituvchi qilib bo'lmaydi",
+        "ru": "Администратора нельзя сделать преподавателем",
+        "en": "An administrator can't be made a teacher",
+    },
+    "user_is_blocked": {
+        "uz": "Bu foydalanuvchi bloklangan. Avval blokdan chiqaring",
+        "ru": "Этот пользователь заблокирован. Сначала разблокируйте его",
+        "en": "This user is blocked. Unblock them first",
+    },
+    "user_already_teacher": {
+        "uz": "Bu foydalanuvchi allaqachon o'qituvchi",
+        "ru": "Этот пользователь уже преподаватель",
+        "en": "This user is already a teacher",
+    },
     "invalid_course_code": {
         "uz": "Kurs kodi: 2–20 ta lotin harfi, raqam yoki «-» (masalan, ENG-101)",
         "ru": "Код курса: 2–20 латинских букв, цифр или «-» (например, ENG-101)",
@@ -320,6 +335,11 @@ MESSAGES: dict[str, dict[str, str]] = {
         "uz": "Afsuski, o'qituvchi arizangiz rad etildi. {reason}\nIlovada yangi hujjatlarni yuklab, qayta ariza berishingiz mumkin.",
         "ru": "К сожалению, ваша заявка преподавателя отклонена. {reason}\nВы можете загрузить новые документы в приложении и подать заявку снова.",
         "en": "Unfortunately, your teacher application was declined. {reason}\nYou can upload new documents in the app to apply again.",
+    },
+    "n_tutor_added": {
+        "uz": "🎉 Administrator sizni TOLK'da o'qituvchi qildi! Ilovada «Darslarim» bo'limi ochildi; administrator sizni guruhlarga biriktiradi.",
+        "ru": "🎉 Администратор сделал вас преподавателем в TOLK! В приложении открылся раздел «Преподавание»; администратор назначит вам группы.",
+        "en": "🎉 An admin made you a teacher on TOLK! The Teaching section is now open in the app; the admin will assign classes to you.",
     },
     "n_tutor_removed": {
         "uz": "Sizning o'qituvchi profilingiz administrator tomonidan o'chirildi. Kurslaringiz va darslaringiz saqlanib qoladi; xohlasangiz, profil sahifasida qayta ariza berishingiz mumkin.",

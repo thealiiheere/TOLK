@@ -633,7 +633,9 @@ on('student-remove', async (el) => {
 async function teachers(body, _query, alive) {
   const list = await api('/api/admin/tutors');
   if (!alive()) return;
-  mount(body, list.length ? html`<div class="grid grid-2">${list.map((x) => html`
+  mount(body, html`<div class="row-wrap" style="margin-bottom:16px">
+      <button class="btn btn-primary" data-action="teacher-add">${icon('plus')} ${t('add_teacher')}</button></div>
+    ${list.length ? html`<div class="grid grid-2">${list.map((x) => html`
     <div class="card card-pad stack">
       <div class="row">${avatar(x)}<div class="grow"><div class="bold">${x.full_name}</div>
         <div class="tiny muted">${[x.phone, x.telegram_username].filter(Boolean).join(' · ')}</div></div>
@@ -649,8 +651,61 @@ async function teachers(body, _query, alive) {
         ${x.tutor_status !== 'rejected' ? html`<button class="btn btn-danger-soft btn-sm" data-action="tutor-decide" data-id="${x.id}" data-v="rejected">${x.tutor_status === 'approved' ? t('revoke') : t('reject')}</button>` : ''}
         ${x.tutor_status === 'approved' ? html`<a class="btn btn-ghost btn-sm" href="#/teacher/${x.id}">${t('view_profile')}</a>` : ''}
       </div>
-    </div>`)}</div>` : html`<div class="card">${empty('🧑‍🏫', t('no_teachers'), t('no_teachers_text'))}</div>`);
+    </div>`)}</div>` : html`<div class="card">${empty('🧑‍🏫', t('no_teachers'), t('no_teachers_text'))}</div>`}`);
 }
+
+// "Add teacher": pick any signed-up user who isn't a teacher yet (students, or teachers still pending / rejected)
+// and make them an approved teacher at once (no certificate needed: the admin vouches for them).
+let pickSeq = 0;
+let pickTimer = null;
+on('teacher-add', () => {
+  sheetRef = openSheet({
+    title: t('add_teacher'),
+    body: html`<p class="small muted">${t('add_teacher_hint')}</p>
+      <div class="search mt">${icon('search')}<input class="input" type="search" data-input="teacher-pick-search"
+        placeholder="${t('search_users')}" autocomplete="off" style="min-height:42px"></div>
+      <div class="list mt" id="teacher-pick">${loading()}</div>`,
+  });
+  sheetRef.el.querySelector('input')?.focus();
+  loadTeacherCandidates('');
+});
+on('teacher-pick-search', (el) => {
+  clearTimeout(pickTimer);
+  pickTimer = setTimeout(() => loadTeacherCandidates(el.value.trim()), 250);
+});
+async function loadTeacherCandidates(q) {
+  const seq = ++pickSeq;
+  let list;
+  try {
+    list = await api('/api/admin/users', { query: { role: 'all', q } });
+  } catch (err) {
+    const box = document.getElementById('teacher-pick');
+    if (seq === pickSeq && box) mount(box, errorBox(err));
+    return;
+  }
+  const box = document.getElementById('teacher-pick');
+  if (seq !== pickSeq || !box) return;
+  const people = list.filter((u) => u.role === 'student' || (u.role === 'tutor' && u.tutor_status !== 'approved'));
+  mount(box, people.length ? people.map((u) => html`
+    <div class="list-item" style="align-items:flex-start">${avatar(u)}<div class="grow">
+      <div class="bold small">${u.full_name} ${u.is_blocked ? html`<span class="badge badge-danger">${t('blocked')}</span>` : ''}</div>
+      <div class="tiny muted">${[u.role === 'tutor' ? `${t('role_tutor')}: ${t(`status_${u.tutor_status || 'pending'}`)}` : t('role_student'),
+        u.phone, u.telegram_username].filter(Boolean).join(' · ')}</div>
+      <div style="margin-top:8px"><button class="btn btn-outline btn-sm" data-action="teacher-make" data-id="${u.id}" data-name="${u.full_name}"
+        ${u.is_blocked ? 'disabled' : ''}>${icon('plus')} ${t('make_teacher')}</button></div>
+    </div></div>`) : html`<p class="muted small">${t('no_users_found')}</p>`);
+}
+on('teacher-make', async (el) => {
+  if (!(await confirmSheet(t('make_teacher_confirm', { name: el.dataset.name }), { okText: t('make_teacher') }))) return;
+  await busy(el, async () => {
+    try {
+      await api(`/api/admin/users/${el.dataset.id}/make-teacher`, { method: 'POST' });
+      sheetRef?.close();
+      toast(t('teacher_added', { name: el.dataset.name }), 'success');
+      reload();
+    } catch (err) { toastError(err); }
+  });
+});
 on('tutor-decide', async (el) => {
   if (el.dataset.v === 'rejected') {
     sheetRef = openSheet({
@@ -698,6 +753,8 @@ async function users(body, query, alive) {
         <div class="tiny muted">${t(`role_${u.role}`)}${u.role === 'tutor' && u.group_ids.length ? ` + ${t('also_studies')}` : ''}${u.phone ? ` · ${u.phone}` : ''}${u.telegram_username ? ` · ${u.telegram_username}` : ''} · ${fmtDate(u.created_at)}</div>
         ${u.role !== 'admin' ? html`<div class="row-wrap" style="margin-top:8px;gap:8px">
           ${u.role === 'tutor' ? html`<button class="btn btn-outline btn-sm" data-action="teacher-remove" data-id="${u.id}">${t('remove_teacher')}</button>` : ''}
+          ${(u.role === 'student' || (u.role === 'tutor' && u.tutor_status !== 'approved')) && !u.is_blocked
+            ? html`<button class="btn btn-outline btn-sm" data-action="teacher-make" data-id="${u.id}" data-name="${u.full_name}">${t('make_teacher')}</button>` : ''}
           <button class="btn ${u.is_blocked ? 'btn-outline' : 'btn-danger-soft'} btn-sm" data-action="user-block" data-id="${u.id}" data-v="${u.is_blocked ? '0' : '1'}">
             ${u.is_blocked ? t('unblock') : t('block')}</button></div>` : ''}
       </div></div>`)}</div>` : html`<div class="card">${empty('👤', t('no_users_found'))}</div>`}`);
